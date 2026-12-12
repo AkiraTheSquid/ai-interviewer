@@ -1,0 +1,8 @@
+# AI interviewer (Del voice interview): the ai-interviewer container, its own
+# compose project in ~/ai-interviewer (ai-interviewer repo, deploy/).
+# The address is the one the AIS-Match app had: the Google sign-in client lists
+# it as an allowed origin. AIS-Match's containers are stopped, its data kept in
+# ~/ais-match.
+ais-match.44-194-42-25.sslip.io {
+	reverse_proxy ai-interviewer:8000
+}

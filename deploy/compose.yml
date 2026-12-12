@@ -1,0 +1,37 @@
+# The AI interviewer on the Lightsail box (~/ai-interviewer).
+# Its own compose project, next to the main stack. It joins the stack's network
+# so the stack's front Caddy (TLS) can reach it as ai-interviewer:8000.
+services:
+  # The whole site: the sign-in page, the orb, and the API behind them.
+  # The image is built on the developer's machine and loaded here by deploy.sh
+  # (building on the box starves the other sites).
+  ai-interviewer:
+    image: ai-interviewer:current
+    container_name: ai-interviewer
+    restart: unless-stopped
+    # env holds OPENAI_API_KEY; written once by deploy.sh --setup. Never in Git.
+    env_file: ./env
+    environment:
+      VOICE_DATA: /data
+      # The ID of the site's Google sign-in client (not a secret). It is the
+      # client Delta Drills signs in with; this site's address
+      # (https://ais-match.44-194-42-25.sslip.io) is one of its allowed origins,
+      # which is why the site keeps that address. See README.md.
+      GOOGLE_CLIENT_ID: "974393489971-95s4svmsafosm4uj4ihrp36v91j1vh73.apps.googleusercontent.com"
+    # Everything kept: data/accounts.db, data/sessions/ (logs + recordings), data/tts/.
+    volumes: ["./data:/data"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: 0.5
+    networks: [stack_default]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+networks:
+  stack_default:
+    external: true

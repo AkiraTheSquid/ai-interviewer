@@ -15,6 +15,9 @@ This is the first real (not simulated) piece of the interviewer. It is not yet w
 `mockup/del-pre-interview.html` (whose questions it asks) or the Grant Intelligence
 prototype: their voice modes are scripted and stay as they are.
 
+**Live:** https://ais-match.44-194-42-25.sslip.io — "Continue with Google", then the orb.
+(The address is the one the AIS-Match app had; see "Sign-in" for why it is kept.)
+
 ## Run it
 
 ```bash
@@ -29,6 +32,53 @@ otherwise resumes the one it has). A microphone needs `localhost` or HTTPS.
 
 Without an OpenAI key: `VOICE_FAKE=1 .venv/bin/python server.py` plays a tone for every
 line and accepts any recording.
+
+Run like this there is no sign-in: the orb is shown at once and a sitting is known by its
+id alone. That is for one person on localhost only.
+
+## Sign-in
+
+On the live site the only way in is "Continue with Google" (ported from the AIS-Match
+app). Google's script draws the button and hands the page a signed credential; the server
+checks the signature, that it was issued for this site's client, that it has not expired
+and that the email is verified, then sets a session cookie (30 days, HttpOnly). The
+account is the Google account, not the email address. No password is ever seen or kept.
+
+- Sign-in is on when `GOOGLE_CLIENT_ID` is set (it is, in `deploy/compose.yml`). Then
+  every `/api/voice/...` call needs a session, and a sitting can be reached only by the
+  person it belongs to: for anyone else it does not exist.
+- One interview per person: signing in on another device carries on the same sitting.
+  `?new=1` starts another (three new ones an hour per person).
+- The Google client is the one Delta Drills signs in with (so Google's pop-up shows that
+  app's name). The site's address has to be one of that client's allowed JavaScript
+  origins; `https://ais-match.44-194-42-25.sslip.io` already is, which is why the site
+  lives at that address. To move it: Google Cloud console → APIs & Services → Credentials
+  → that client → add the new address under "Authorized JavaScript origins", then change
+  `URL` in `deploy/deploy.sh` and the name in the front Caddyfile.
+- Anyone with a Google account can sign in. What they can spend is bounded by the limits
+  below.
+
+## Publishing (the Lightsail box)
+
+    deploy/deploy.sh             build the image here, load it on the box, switch to it
+    deploy/deploy.sh --rollback  back to the release before (image + its compose.yml)
+    deploy/deploy.sh --setup     first time: also writes ~/ai-interviewer/env on the box
+
+A publish only counts once the site answers from outside, refuses a visitor who is not
+signed in, and OpenAI accepts the key on the box; otherwise it goes back by itself. On the
+box everything is under `~/ai-interviewer` (container `ai-interviewer`, see the top of
+`deploy/deploy.sh`). `data/` there holds people's recorded answers and transcripts: it is
+readable only by the container's user.
+
+First time on the box (done 2026-12-12): `deploy/deploy.sh --setup`, then in
+`~/stack/Caddyfile` point the site's block at the container as in
+`deploy/front.Caddyfile.snippet`, check it and reload:
+
+    docker exec stack-caddy-1 caddy validate --config /etc/caddy/Caddyfile
+    docker exec stack-caddy-1 caddy reload --config /etc/caddy/Caddyfile
+
+then `deploy/deploy.sh` once more for the outside check. The AIS-Match containers that
+had the address before are stopped, not removed; their data is in `~/ais-match`.
 
 ## What the applicant does
 
@@ -56,12 +106,15 @@ line and accepts any recording.
 | path | what |
 |---|---|
 | `server.py` | FastAPI: the sitting (an append-only log), text-to-speech, transcription, limits, and the static page |
+| `accounts.py` | Google sign-in, sessions, whose sitting is whose (one small SQLite file) |
+| `static/app.js`, `app.css` | the page around the orb: the sign-in screen, the name and "Sign out" |
+| `Dockerfile`, `../deploy/` | the image and how it gets to the box |
 | `questions.json` | the script: intro, outro, acknowledgements, fixed lines, the questions in order |
 | `static/voice.js` | the loop, the microphone, cutting in, the orb |
 | `static/voice.css` | the orb screen; Delta Drills' tokens, light and dark |
 | `tests/test_server.py` | the server without OpenAI: `.venv/bin/python tests/test_server.py` |
 | `tests/orb.test.cjs` | the page in headless Chrome with a fake microphone: `node tests/orb.test.cjs` (needs `playwright-core` and Google Chrome) |
-| `data/` (gitignored) | `sessions/<id>.jsonl` (the log), `sessions/<id>/NN-<question>.webm` (the recordings), `tts/` (voiced lines, cached) |
+| `data/` (gitignored) | `accounts.db`, `sessions/<id>.jsonl` (the log), `sessions/<id>/NN-<question>.webm` (the recordings), `tts/` (voiced lines, cached) |
 
 ## Rules it keeps
 
@@ -82,8 +135,9 @@ line and accepts any recording.
 
 ## Not there yet
 
-- **No sign-in.** A sitting is known only by its unguessable id, and the server listens on
-  localhost. Put sign-in in front before it goes on a public address.
+- **Nobody can read the answers yet except on the box.** There is no evaluator screen: the
+  transcripts and recordings are files under `~/ai-interviewer/data/sessions/`.
+- **No way for a person to delete their account or their recordings** from the page.
 - **One server process only.** The log, the locks and the hourly counts live in one
   process; several workers would each allow the full limits and could both accept an answer
   to the same question. Move the state to a database before running more than one.

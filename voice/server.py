@@ -5,7 +5,8 @@ speech_router.py, as of PR #28 "Audio only: push-to-talk ..."), cut down to an
 interview: Del asks a scripted question aloud, the applicant answers aloud,
 the answer is transcribed and kept, Del asks the next one.
 
-    POST /api/voice/session            → snapshot       a new sitting
+    POST /api/voice/session[?fresh=1]  → snapshot       my sitting (signed in: the latest one
+                                                        unless fresh=1; else always a new one)
     GET  /api/voice/session?sid=       → snapshot       where a sitting is
     GET  /api/voice/say?sid=&m=        audio            Del says message m: "intro", "outro",
                                                         or a question id (never one ahead)
@@ -23,10 +24,22 @@ Rules kept from Delta Drills:
 * Speech calls are counted per sitting and overall, so an open page cannot run
   up the OpenAI bill.
 
-No sign-in yet: a sitting is known by its unguessable id. Run it on localhost
-(the default) until there is one.
+Sign-in (accounts.py) is with Google only, and is on when GOOGLE_CLIENT_ID is
+set: then every /api/voice call needs a signed-in session, and a sitting can
+only be reached by the person it belongs to. Without it (local use) a sitting
+is known by its unguessable id alone, so keep that to localhost (the default).
+
+    GET  /api/config                   {google_client_id}
+    POST /api/auth/google {credential} sign in (sets the session cookie)
+    POST /api/auth/logout
+    GET  /api/me                       {user} or 401
+    GET  /api/health
+
+Every write must carry the header X-Requested-With: del-voice (a page on
+another site cannot add it).
 
     OPENAI_API_KEY   from the environment or voice/.env
+    GOOGLE_CLIENT_ID see accounts.py
     VOICE_DATA       where sittings and the audio cache go (default voice/data)
     VOICE_FAKE=1     no OpenAI: a tone for every "say" (VOICE_FAKE_SECONDS long),
                      canned text for "hear" (tests)
@@ -51,8 +64,12 @@ from collections import deque
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, File, HTTPException, Query, Response, UploadFile, status
+from fastapi import FastAPI, File, HTTPException, Query, Request, Response, UploadFile, status
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+import accounts
 
 logger = logging.getLogger("voice")
 
@@ -75,6 +92,9 @@ STT_PROMPT = "A grant applicant talking about their AI safety research project: 
 MAX_AUDIO_BYTES = 16 * 1024 * 1024   # ~8 min of opus; the page stops at 6
 TIMEOUT_S = 45.0
 PER_HOUR = {"say": 150, "hear": 60}              # one sitting
+PER_HOUR_USER = {"session": 3}                   # one signed-in person
+PER_HOUR_IP = {"login": 30}                      # one address
+CSRF_HEADER = "del-voice"
 # Every sitting together. "voicing" = text-to-speech calls actually made (the
 # rest of "say" comes from the disk cache): the script has ~25 lines in all.
 PER_HOUR_ALL = {"say": 1500, "hear": 600, "session": 60, "voicing": 200}
@@ -271,33 +291,122 @@ def heard(text: str, question: str) -> bool:
 
 # --- routes ------------------------------------------------------------------------
 
+accounts.init(DATA)
 app = FastAPI(title="Del voice interview", docs_url=None, redoc_url=None, openapi_url=None)
+
+# The page loads scripts and styles from this site only, plus Google's sign-in button.
+CSP = ("default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; "
+       "frame-src https://accounts.google.com/gsi/; img-src 'self' data:; "
+       "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; "
+       "connect-src 'self' https://accounts.google.com/gsi/; media-src 'self' blob:; "
+       "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 
 
 @app.middleware("http")
-async def _headers(request, call_next):
+async def _headers(request: Request, call_next):
+    api = request.url.path.startswith("/api/")
+    # A page on another site cannot add a custom header without a preflight,
+    # and this API answers none: so every write must carry it.
+    if api and request.method not in ("GET", "HEAD", "OPTIONS") \
+            and request.headers.get("x-requested-with") != CSRF_HEADER:
+        return JSONResponse({"detail": "Bad request origin."}, status_code=403)
     res = await call_next(request)
-    if not request.url.path.startswith("/api/"):
+    if api:
+        res.headers.setdefault("Cache-Control", "no-store")
+    else:
         res.headers["Cache-Control"] = "no-cache"   # the page is small; always the current one
-    res.headers["Permissions-Policy"] = "microphone=(self)"
+        res.headers["Content-Security-Policy"] = CSP
+        res.headers["X-Frame-Options"] = "DENY"
+        res.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    res.headers["X-Robots-Tag"] = "noindex, nofollow"
+    res.headers["Permissions-Policy"] = "microphone=(self), camera=(), geolocation=()"
     res.headers["X-Content-Type-Options"] = "nosniff"
     return res
 
 
+# --- sign-in -----------------------------------------------------------------------
+
+class GoogleIn(BaseModel):
+    credential: str = Field(min_length=20, max_length=5000)
+
+
+def _ip(request: Request) -> str:
+    return request.client.host if request.client else "?"
+
+
+def _me(request: Request) -> Optional[dict]:
+    """The signed-in person; 401 if sign-in is on and nobody is. None = sign-in is off."""
+    return accounts.require(request) if accounts.on() else None
+
+
+def _mine(sid: str, me: Optional[dict]) -> None:
+    """404 unless this sitting exists and, with sign-in on, belongs to `me`.
+    (Somebody else's sitting looks exactly like one that does not exist.)"""
+    _log(sid)
+    if me is not None and accounts.owner(sid) != me["id"]:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such sitting.")
+
+
+@app.get("/api/health")
+async def health() -> dict:
+    return {"ok": True}
+
+
+@app.get("/api/config")
+async def config() -> dict:
+    """What the page needs before anyone is signed in."""
+    return {"google_client_id": accounts.CLIENT_ID}
+
+
+@app.post("/api/auth/google")
+def google_login(body: GoogleIn, request: Request, response: Response) -> dict:
+    if not accounts.on():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Google sign-in is not set up.")
+    if not spend(f"ip:{_ip(request)}", "login", PER_HOUR_IP["login"]):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many attempts. Wait a while and try again.")
+    u = accounts.sign_in(response, accounts.google_identity(body.credential))
+    return {"user": {"name": u["name"], "email": u["email"]}}
+
+
+@app.post("/api/auth/logout")
+def logout(request: Request, response: Response) -> dict:
+    accounts.sign_out(request, response)
+    return {"ok": True}
+
+
+@app.get("/api/me")
+def me_route(request: Request) -> dict:
+    u = _me(request)
+    return {"user": u and {"name": u["name"], "email": u["email"]}}
+
+
+# --- the interview -----------------------------------------------------------------
+
 @app.post("/api/voice/session")
-async def new_session() -> dict:
-    if not spend("*", "session", PER_HOUR_ALL["session"]):
+async def new_session(request: Request, fresh: bool = Query(False)) -> dict:
+    me = _me(request)
+    if me is not None and not fresh:
+        # One interview per person unless they ask to start over: also on
+        # another device, where the page has no sitting id of its own.
+        sid = accounts.latest_sitting(me["id"])
+        if sid and (DATA / "sessions" / f"{sid}.jsonl").is_file():
+            return snapshot(sid)
+    if not ((me is None or spend(f"u{me['id']}", "session", PER_HOUR_USER["session"]))
+            and spend("*", "session", PER_HOUR_ALL["session"])):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many new interviews this hour.")
     sid = secrets.token_urlsafe(24)
     p = DATA / "sessions" / f"{sid}.jsonl"
     p.parent.mkdir(parents=True, exist_ok=True)
     p.touch()
-    _append(sid, {"k": "start", "questions": [q["id"] for q in QUESTIONS]})
+    _append(sid, {"k": "start", "questions": [q["id"] for q in QUESTIONS], **({"user": me["id"]} if me else {})})
+    if me is not None:
+        accounts.add_sitting(sid, me["id"])
     return snapshot(sid)
 
 
 @app.get("/api/voice/session")
-async def get_session(sid: str = Query(max_length=64)) -> dict:
+async def get_session(request: Request, sid: str = Query(max_length=64)) -> dict:
+    _mine(sid, _me(request))
     return snapshot(sid)
 
 
@@ -314,12 +423,14 @@ def _spoken(sid: str, m: str) -> str:
 
 
 @app.get("/api/voice/say")
-async def say_route(sid: str = Query(max_length=64), m: str = Query(max_length=40)) -> Response:
+async def say_route(request: Request, sid: str = Query(max_length=64), m: str = Query(max_length=40)) -> Response:
+    _mine(sid, _me(request))
     return await _audio(sid, _spoken(sid, m))
 
 
 @app.get("/api/voice/line")
-async def line_route(k: str = Query(max_length=20)) -> Response:
+async def line_route(request: Request, k: str = Query(max_length=20)) -> Response:
+    _me(request)
     if k not in LINES:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such line.")
     # Not counted per sitting: a few fixed lines, cached after the first call,
@@ -339,9 +450,9 @@ async def _audio(sid: Optional[str], text: str) -> Response:
 
 
 @app.post("/api/voice/answer")
-async def answer(sid: str = Query(max_length=64), q: str = Query(max_length=40),
+async def answer(request: Request, sid: str = Query(max_length=64), q: str = Query(max_length=40),
                  audio: UploadFile = File(...)) -> dict:
-    _log(sid)   # 404 before a lock is made for an id that is no sitting
+    _mine(sid, _me(request))   # 404 before a lock is made for an id that is no sitting (of mine)
     async with _lock(sid):
         snap = snapshot(sid)
         if snap["phase"] != "question" or snap["q"] != q:

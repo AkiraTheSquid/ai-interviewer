@@ -65,6 +65,7 @@
   let barged = null;      // a recording begun by cutting in on a question: the answer, already started
   let echo = ECHO0, roomFloor = 0.01, carry = false;   // carry: the last message was cut by voice
   let live = false;       // the orb was pressed over Del: the mic stays open and talking cuts in, until ‖
+  let fresh = false;      // ?new=1: ask for a new sitting instead of my latest one
   let step = null;        // what Del is saying: "intro" | "question" | "ack" | "outro"
   let greeted = false;    // the intro was said on this page load
   let held = null;        // {q, blob}: an answer recorded but not yet taken by the server
@@ -76,7 +77,14 @@
   const enc = encodeURIComponent;
 
   // --- server ------------------------------------------------------------------
-  const api = (path, opts) => fetch(BASE + path, opts);
+  /* Every write carries the header the server asks for (a page on another site
+     cannot add it). A 401 = signed out meanwhile: the page around the orb is told. */
+  const api = async (path, opts) => {
+    const o = opts ? { ...opts, headers: { ...(opts.headers || {}), "X-Requested-With": "del-voice" } } : undefined;
+    const r = await fetch(BASE + path, o);
+    if (r.status === 401) window.dispatchEvent(new Event("delvoice:signedout"));
+    return r;
+  };
   const fail = (res) => Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
   const store = (v) => { try { v ? localStorage.setItem(SID_KEY, v) : localStorage.removeItem(SID_KEY); } catch (_) { /* private window */ } };
 
@@ -89,8 +97,10 @@
       sid = null;
       held = null;
     }
-    const r = await api("/session", { method: "POST" });
+    // Signed in, the server hands back my sitting (also on another device) unless I asked to start over.
+    const r = await api("/session" + (fresh ? "?fresh=1" : ""), { method: "POST" });
     if (!r.ok) throw fail(r);
+    fresh = false;
     const s = await r.json();
     sid = s.sid;
     store(sid);
@@ -534,6 +544,7 @@
     if (ui) return;
     const url = new URL(location.href);
     if (url.searchParams.has("new")) {
+      fresh = true;
       store(null);
       url.searchParams.delete("new");
       history.replaceState(null, "", url);

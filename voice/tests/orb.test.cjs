@@ -7,8 +7,12 @@
    turn ended by silence, a turn ended by a tap, pause / go on, an upload that
    fails is held and sent again, reload and resume, through to the end, layout.
    Run B (a voice that keeps coming back): tap over Del = live, mic stays open,
-   talking over Del cuts in. */
+   talking over Del cuts in.
+   Run C (sign-in on, this test playing Google): the sign-in screen, a refused
+   credential, signing in, an answer, another person cannot reach the sitting,
+   signing out, and the same sitting again after signing back in. */
 const { spawn } = require("node:child_process");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -39,12 +43,12 @@ async function server(env) {
   const port = await freePort();
   const data = fs.mkdtempSync(path.join(TMP, "data-"));
   const proc = spawn(path.join(VOICE, ".venv/bin/python"), [path.join(VOICE, "server.py")],
-    { env: { ...process.env, VOICE_FAKE: "1", VOICE_DATA: data, VOICE_PORT: String(port), ...env }, stdio: ["ignore", "ignore", "pipe"] });
+    { env: { ...process.env, GOOGLE_CLIENT_ID: "", GOOGLE_CERTS_URL: "", VOICE_FAKE: "1", VOICE_DATA: data, VOICE_PORT: String(port), ...env }, stdio: ["ignore", "ignore", "pipe"] });
   let err = "";
   proc.stderr.on("data", (d) => { err += d; });
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; ; i++) {
-    try { if ((await fetch(base + "/api/voice/line?k=again")).ok) break; } catch (_) { /* not up yet */ }
+    try { if ((await fetch(base + "/api/health")).ok) break; } catch (_) { /* not up yet */ }
     if (i > 100) throw new Error("server did not start:\n" + err);
     await sleep(100);
   }
@@ -68,6 +72,8 @@ async function browser(micFile) {
   const page = await b.newPage({ viewport: { width: 390, height: 700 } });
   const errors = [], says = [];
   page.on("pageerror", (e) => errors.push(String(e)));
+  // Something the page's own content rules refused (a script, a style, a sound) counts as an error.
+  page.on("console", (m) => { if (m.type() === "error" && /Content Security Policy/i.test(m.text())) errors.push(m.text()); });
   page.on("request", (r) => { const u = new URL(r.url()); if (u.pathname.endsWith("/say")) says.push(u.searchParams.get("m")); });
   await page.addInitScript(probe);
   return { b, page, errors, says };
@@ -193,6 +199,7 @@ async function runB() {
   const { b, page, errors } = await browser(wav(path.join(TMP, "loop.wav"), 1.0, 1.0));
   try {
     await page.goto(srv.base + "/?new=1");
+    await page.waitForSelector(".vm");                   // the orb is put up once the page knows whether sign-in is on
     ok(!page.url().includes("new="), "B: ?new=1 is taken off the address");
     await orb(page);
     await until(page, "speaking");                       // the intro (5 s)
@@ -223,10 +230,100 @@ async function runB() {
   } finally { await b.close(); srv.stop(); }
 }
 
+/* Plays Google (as AIS-Match's tests/stand_in_google.cjs does): a signing key
+   of its own, whose public half the server is started trusting, and a stand-in
+   for Google's button script that hands the page whatever credential a test set. */
+function google() {
+  const key = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
+  const jwk = crypto.createPublicKey(key).export({ format: "jwk" });
+  const file = path.join(TMP, "jwks.json");
+  fs.writeFileSync(file, JSON.stringify({ keys: [{ ...jwk, kid: "test-1", alg: "RS256", use: "sig" }] }));
+  const b64 = (v) => Buffer.from(v).toString("base64url");
+  const credential = (claims, signWith = key) => {
+    const t = Math.floor(Date.now() / 1000);
+    const data = b64(JSON.stringify({ alg: "RS256", kid: "test-1", typ: "JWT" })) + "." +
+      b64(JSON.stringify({ iss: "https://accounts.google.com", aud: "test-client", iat: t, exp: t + 3600, email_verified: true, ...claims }));
+    return data + "." + crypto.createSign("RSA-SHA256").update(data).sign(signWith).toString("base64url");
+  };
+  const SCRIPT = `window.google = { accounts: { id: {
+    initialize(o) { window.__gis = o; },
+    renderButton(el) { el.innerHTML = '<button type="button" id="g-fake">Continue with Google</button>'; el.firstChild.onclick = () => window.__gis.callback({ credential: window.__cred }); },
+    prompt() {}, cancel() {}, disableAutoSelect() {} } } };`;
+  const install = (page) => page.route("https://accounts.google.com/gsi/client", (r) => r.fulfill({ contentType: "text/javascript", body: SCRIPT }));
+  const press = async (page, cred) => {
+    await page.waitForSelector("#g-fake");
+    await page.evaluate((c) => { window.__cred = c; }, cred);
+    await page.click("#g-fake");
+  };
+  const env = { GOOGLE_CLIENT_ID: "test-client", GOOGLE_CERTS_URL: "file://" + file, VOICE_COOKIE_SECURE: "0" };
+  return { credential, install, press, env, other: crypto.generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey };
+}
+
+async function runC() {
+  const g = google();
+  const srv = await server(g.env);
+  const { b, page, errors } = await browser(wav(path.join(TMP, "once-c.wav"), 1.2, 30) + "%noloop");
+  const voiceCalls = [];
+  page.on("request", (r) => { if (new URL(r.url()).pathname.startsWith("/api/voice/")) voiceCalls.push(r.url()); });
+  const mine = (p) => p.evaluate(async () => {
+    const r = await fetch("/api/voice/session", { method: "POST", headers: { "X-Requested-With": "del-voice" } });
+    return r.ok ? r.json() : { status: r.status };
+  });
+  try {
+    await g.install(page);
+    await page.goto(srv.base + "/");
+    await page.waitForSelector("#g-fake");
+    ok(await page.locator(".si").count() === 1 && await page.locator(".vm").count() === 0, "C: signed out = the sign-in screen, no orb");
+    ok(voiceCalls.length === 0 && await page.evaluate(() => __t.gum) === 0, "C: nothing of the interview is asked for before sign-in");
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "signin-390x700.png") });
+    await g.press(page, g.credential({ sub: "sub-1", email: "one@example.org", name: "Ada One" }, g.other));
+    await page.waitForFunction(() => document.querySelector(".si-err").textContent.length > 0);
+    ok((await page.textContent(".si-err")).includes("did not go through") && await page.locator(".vm").count() === 0,
+       "C: a credential Google did not sign is refused, and says so");
+    await g.press(page, g.credential({ sub: "sub-1", email: "one@example.org", name: "Ada One" }));
+    await page.waitForSelector(".vm");
+    ok(await page.textContent(".who-name") === "Ada One" && await page.locator(".si").count() === 0, "C: signed in = the orb, with my name");
+    ok(await state(page) === "ready" && voiceCalls.length === 0, "C: still nothing asked for until the orb is tapped");
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "signedin-390x700.png") });
+    await orb(page);
+    await until(page, "listening");
+    await page.waitForFunction(() => DelVoice.state() !== "listening", null, { timeout: 12000 });
+    await until(page, "speaking");
+    const sid = await page.evaluate(() => localStorage.getItem("del_voice_sid"));
+    const first = await mine(page);
+    ok(first.sid === sid && first.n === 1, "C: the answer is taken, in my sitting");
+    // Another person, in a browser of their own.
+    const ctx2 = await b.newContext();
+    const page2 = await ctx2.newPage();
+    await g.install(page2);
+    await page2.goto(srv.base + "/");
+    await g.press(page2, g.credential({ sub: "sub-2", email: "two@example.org", name: "Bo Two" }));
+    await page2.waitForSelector(".vm");
+    const peek = await page2.evaluate(async (s) => [(await fetch("/api/voice/session?sid=" + s)).status, (await fetch("/api/voice/say?sid=" + s + "&m=intro")).status], sid);
+    ok(peek[0] === 404 && peek[1] === 404, "C: for another signed-in person my sitting does not exist");
+    ok((await mine(page2)).sid !== sid, "C: they get a sitting of their own");
+    await ctx2.close();
+    ok((await fetch(srv.base + "/api/voice/session?sid=" + sid)).status === 401, "C: and nobody reaches it without signing in");
+    // Sign out: back to the sign-in screen, the session is over, the sitting id is forgotten here.
+    await page.click(".who-out");
+    await page.waitForSelector("#g-fake");
+    ok(await page.evaluate(async () => (await fetch("/api/me")).status) === 401
+       && await page.evaluate(() => localStorage.getItem("del_voice_sid")) === null
+       && await page.evaluate(() => __t.active()) === 0, "C: sign out ends the session, forgets the sitting id, closes the microphone");
+    // Back in: the same interview, where it stood (as on another device).
+    await g.press(page, g.credential({ sub: "sub-1", email: "one@example.org", name: "Ada One" }));
+    await page.waitForSelector(".vm");
+    const back = await mine(page);
+    ok(back.sid === sid && back.n === 1, "C: signing back in gives the same sitting, one answer in");
+    ok(errors.length === 0, "C: no page errors " + errors.join(" | "));
+  } finally { await b.close(); srv.stop(); }
+}
+
 (async () => {
   try {
     await runA();
     await runB();
+    await runC();
     console.log(`${checks} checks passed`);
   } catch (e) {
     console.error(String(e.stack || e));
