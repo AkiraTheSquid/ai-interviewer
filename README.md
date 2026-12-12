@@ -5,13 +5,14 @@ The applicant uploads what they have, then has a conversation with "Del" that ev
 they think and helps them shape the proposal. Ends with a knowledge-graph comparison for the
 applicant and a scored memo for the evaluator.
 
-Status: planning + frontend mockup. No backend yet.
+Status: planning + frontend mockups, and one real piece: the voice interview in `voice/` (asks the scripted questions aloud, records and transcribes the answers; no follow-ups or scoring yet).
 
 ## What's here
 
 | path | what |
 |---|---|
 | `PLAN.md` | Product plan distilled from the 2026-12-11 calls: flow, question design, voice latency, open questions, who does what |
+| `voice/` | The interview by voice, for real: one orb, Del asks aloud, the applicant answers aloud, answers are recorded and transcribed. FastAPI server + one page, ported from Delta Drills' voice mode. See `voice/README.md` to run it. |
 | `mockup/del-pre-interview.html` | Clickable frontend mockup (upload → reading → 5-stage interview → summary, voice mode, interview map). Scripted questions, no model. Open it in a browser. |
 | `mockup/2026-12-12-grant-intelligence.html` | "Delta Drills Grant Intelligence" prototype, single-file build saved 2026-12-12 (evaluator lenses, cruxes, hybrid interview stages, proposal refinement, independent vs assisted evidence, transfer, multi-lens memo). Open it in a browser. |
 | `research/2026-12-12-backend-research-notes-message.md` | Message to Seth (2026-12-12): assessment-science findings for the backend (hybrid structured-adaptive interviews, transfer, dynamic assessment phases, ECD, evaluator lenses + crux-driven question selection, BKT limits) with paper links |

@@ -1,0 +1,6 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.12
+# Pinned below 3: an unpinned openai once pulled a major that dropped httpx (Delta Drills, 2026-10-04).
+openai>=2.20,<3
+httpx>=0.27,<1

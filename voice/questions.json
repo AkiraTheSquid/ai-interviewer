@@ -1,0 +1,32 @@
+{
+  "_note": "The scripted interview, in order. Same questions as mockup/del-pre-interview.html (the no-upload wording, since this slice has no upload step). The server owns these words: the page asks for a question by id and never sees its text.",
+  "intro": "Hi, I'm Del. I have {total} questions about you and your project. There's no need to polish anything, just talk. When you've finished an answer, stop talking for a few seconds, or tap the circle. Here's the first one.",
+  "intro_back": "Welcome back. Let's pick up where we left off.",
+  "outro": "That was the last question. Thank you for talking it through with me. You can close this page now.",
+  "acks": ["Thanks.", "Got it.", "Okay.", "Noted.", "Understood.", "Thanks, I have that.", "Okay, moving on.", "Got it, thank you."],
+  "lines": {
+    "again": "Sorry, I didn't catch that. Go ahead whenever you're ready.",
+    "trouble": "I'm having trouble on my end. Tap the circle to try again.",
+    "busy": "Voice is busy right now. Try again in a little while."
+  },
+  "questions": [
+    { "id": "warmup", "stage": "Warm-up",
+      "text": "Before we get to the proposal: what pulled you toward this problem in the first place? No need to polish it. Just talk." },
+    { "id": "one-thing", "stage": "Your project",
+      "text": "Let's start from the idea itself. What is the one thing you are trying to find out?" },
+    { "id": "if-it-works", "stage": "Your project",
+      "text": "Suppose it works exactly as you hope. What is different a year from now, and for whom?" },
+    { "id": "decision", "stage": "How you think",
+      "text": "Walk me through one decision in the plan that you went back and forth on. What were the options, and what tipped it?" },
+    { "id": "wrong", "stage": "How you think",
+      "text": "What result would tell you that you are wrong? Be specific about what you would see." },
+    { "id": "edge-case", "stage": "How you think",
+      "text": "Pick the edge case that worries you most. How does the plan handle it today?" },
+    { "id": "who-else", "stage": "What reviewers ask",
+      "text": "A reviewer will ask who else is working on this, and what your angle adds. What do you say?" },
+    { "id": "half-budget", "stage": "What reviewers ask",
+      "text": "If you got half the budget and half the time, which piece would you keep?" },
+    { "id": "anything-else", "stage": "Wrap-up",
+      "text": "Last one. Is there anything you expected me to ask that I didn't?" }
+  ]
+}
