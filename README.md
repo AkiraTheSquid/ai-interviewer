@@ -14,6 +14,8 @@ Status: planning + frontend mockup. No backend yet.
 | `PLAN.md` | Product plan distilled from the 2026-12-11 calls: flow, question design, voice latency, open questions, who does what |
 | `mockup/del-pre-interview.html` | Clickable frontend mockup (upload → reading → 5-stage interview → summary, voice mode, interview map). Scripted questions, no model. Open it in a browser. |
 | `research/2026-12-11-grantmaking-strategy-report.html` | Deep-research report: where the grantmaking bottleneck is, prior art, why "AI asks, never writes", option comparison, validation plan |
+| `research/2026-12-12-adaptive-pre-interviews-evidence-and-design.md` | Deep-research report: evidence on AI-run interviews, existing interviewer software, assessment science, and a proposed design for the adaptive assessment model |
+| `research/2026-12-12-mirroring-a-grant-evaluator.md` | Deep-research report: how well a model can reproduce one evaluator's judgment vs expert consensus, and the "several evaluator lenses" recommendation |
 | `transcripts/2026-12-11-2216-aditi-ai-evaluation.txt` | Call: evaluation ideas, cheating, voice, Mangrove tracks, past winning applications |
 | `transcripts/2026-12-11-2311-aditi-frontend-plan.txt` | Call: the flow end to end, how it ends, results screen, evaluator memo, split of work |
 
