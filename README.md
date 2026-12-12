@@ -13,6 +13,8 @@ Status: planning + frontend mockup. No backend yet.
 |---|---|
 | `PLAN.md` | Product plan distilled from the 2026-12-11 calls: flow, question design, voice latency, open questions, who does what |
 | `mockup/del-pre-interview.html` | Clickable frontend mockup (upload → reading → 5-stage interview → summary, voice mode, interview map). Scripted questions, no model. Open it in a browser. |
+| `mockup/2026-12-12-grant-intelligence.html` | "Delta Drills Grant Intelligence" prototype, single-file build saved 2026-12-12 (evaluator lenses, cruxes, hybrid interview stages, proposal refinement, independent vs assisted evidence, transfer, multi-lens memo). Open it in a browser. |
+| `research/2026-12-12-backend-research-notes-message.md` | Message to Seth (2026-12-12): assessment-science findings for the backend (hybrid structured-adaptive interviews, transfer, dynamic assessment phases, ECD, evaluator lenses + crux-driven question selection, BKT limits) with paper links |
 | `research/2026-12-11-grantmaking-strategy-report.html` | Deep-research report: where the grantmaking bottleneck is, prior art, why "AI asks, never writes", option comparison, validation plan |
 | `research/2026-12-12-adaptive-pre-interviews-evidence-and-design.md` | Deep-research report: evidence on AI-run interviews, existing interviewer software, assessment science, and a proposed design for the adaptive assessment model |
 | `research/2026-12-12-mirroring-a-grant-evaluator.md` | Deep-research report: how well a model can reproduce one evaluator's judgment vs expert consensus, and the "several evaluator lenses" recommendation |
