@@ -93,17 +93,25 @@ old="$(docker image inspect -f '{{.Id}}' ai-interviewer:current 2>/dev/null || t
 new="$(docker image inspect -f '{{.Id}}' "ai-interviewer:$tag")"
 rm -f compose.before.yml
 [ ! -f compose.yml ] || cp -p compose.yml compose.before.yml
+# up <image id>: start a new container from :current and wait until it answers.
+# The container is always made anew: compose does not notice that the :current
+# tag moved to another image, and would leave the old container running. And
+# it only counts if the container that answers runs the image that was meant.
 up() {
-  docker compose up -d >/dev/null 2>&1 || return 1
+  docker compose up -d --force-recreate >/dev/null 2>&1 || return 1
   for n in $(seq 1 40); do
-    docker exec ai-interviewer python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=3)" >/dev/null 2>&1 && return 0
+    if docker exec ai-interviewer python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=3)" >/dev/null 2>&1; then
+      [ "$(docker inspect -f '{{.Image}}' ai-interviewer 2>/dev/null)" = "$1" ] && return 0
+      echo "deploy: the container that answers is not running the image it should" >&2
+      return 1
+    fi
     sleep 1
   done
   return 1
 }
 docker tag "$new" ai-interviewer:current
 mv -f compose.next.yml compose.yml
-if up; then
+if up "$new"; then
   # :prev + compose.prev.yml = what ran before this switch.
   if [ -n "$old" ] && [ -f compose.before.yml ] && [ "$keep" != keep-prev ]; then
     docker tag "$old" ai-interviewer:prev
@@ -119,7 +127,7 @@ if [ -n "$old" ] && [ -f compose.before.yml ]; then
   echo "deploy: putting back the image and the compose.yml that were running" >&2
   docker tag "$old" ai-interviewer:current
   mv -f compose.before.yml compose.yml
-  up || echo "deploy: the earlier release does not come up either; look at the box" >&2
+  up "$old" || echo "deploy: the earlier release does not come up either; look at the box" >&2
 fi
 exit 1
 REMOTE
@@ -164,7 +172,9 @@ assert c.get("/api/health").status_code == 200 and c.get("/").status_code == 200
 assert c.get("/api/me").status_code == 401 and c.post("/api/voice/session").status_code == 401
 ' >/dev/null || fail "the image does not start, or lets a visitor in without sign-in"
 
-remote 'mkdir -p ~/ai-interviewer/data/backup && chmod 700 ~/ai-interviewer'
+# (Nothing is made inside data/ from here: after the first publish that folder
+# is closed to everyone but the container's user. data/backup is made further down.)
+remote 'mkdir -p ~/ai-interviewer/data && chmod 700 ~/ai-interviewer'
 # The new compose.yml waits beside the running one until the switch.
 rsync -a -e "${SSH[*]}" "$here/compose.yml" "$HOST:ai-interviewer/compose.new.yml"
 rsync -a -e "${SSH[*]}" "$here/front.Caddyfile.snippet" "$HOST:ai-interviewer/"
