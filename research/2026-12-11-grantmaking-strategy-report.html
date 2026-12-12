@@ -1,0 +1,371 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=claude:viewport-fit-sides content=cover><style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}</style><style>.md-table{overflow-x:auto}@media print{.md-table{overflow-x:visible}}</style><style>:root{color-scheme:light dark;--md-bg:#fff;--md-text:rgba(0,0,0,.8);--md-muted:rgba(0,0,0,.6);--md-fill:rgba(0,0,0,.04);--md-fill-strong:rgba(0,0,0,.06);--md-rule:rgba(0,0,0,.1);--md-rule-strong:rgba(0,0,0,.16);--md-link:hsl(210 100% 45%)}@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){--md-bg:#0d0d0d;--md-text:rgba(255,255,255,.85);--md-muted:rgba(255,255,255,.6);--md-fill:rgba(255,255,255,.06);--md-fill-strong:rgba(255,255,255,.09);--md-rule:rgba(255,255,255,.14);--md-rule-strong:rgba(255,255,255,.22);--md-link:hsl(210 100% 72%)}}:root[data-theme="dark"]{color-scheme:dark;--md-bg:#0d0d0d;--md-text:rgba(255,255,255,.85);--md-muted:rgba(255,255,255,.6);--md-fill:rgba(255,255,255,.06);--md-fill-strong:rgba(255,255,255,.09);--md-rule:rgba(255,255,255,.14);--md-rule-strong:rgba(255,255,255,.22);--md-link:hsl(210 100% 72%)}:root[data-theme="light"]{color-scheme:light}@media print{:root,:root[data-theme="dark"]{color-scheme:light;--md-bg:#fff;--md-text:rgba(0,0,0,.8);--md-muted:rgba(0,0,0,.6);--md-fill:rgba(0,0,0,.04);--md-fill-strong:rgba(0,0,0,.06);--md-rule:rgba(0,0,0,.1);--md-rule-strong:rgba(0,0,0,.16);--md-link:hsl(210 100% 45%)}}body{background:var(--md-bg);color:var(--md-text);max-width:720px;margin:0 auto;padding:32px;display:flex;flex-direction:column;gap:10px;font:14px/1.55 -apple-system,BlinkMacSystemFont,'SF Pro','Segoe UI',sans-serif;overflow-wrap:break-word}body>:first-child{margin-top:0}h1,h2,h3,h4,h5,h6{margin:6px 0 0;line-height:1.25;font-weight:600;text-wrap:balance}h1{font-size:1.35em}h2{font-size:1.15em;color:var(--md-muted)}h3,h4,h5,h6{font-size:1em}p,ul,ol,blockquote,table,pre,hr{margin:0}strong{font-weight:600}a{color:var(--md-link);text-decoration:none}a:hover{text-decoration:underline}ul,ol{display:flex;flex-direction:column;gap:6px;padding-inline-start:22px}ul{list-style:disc}ol{list-style:decimal}li[dir]{text-align:start}:is(li,td,th)>*+:is(p,ul,ol,blockquote){margin-top:6px}blockquote{display:flex;flex-direction:column;gap:10px;border-inline-start:2px solid var(--md-rule);padding-inline-start:10px;color:var(--md-muted)}:not(pre)>code{background:var(--md-fill);padding:1px 3px;border-radius:4px;font:.92em 'SF Mono',ui-monospace,Menlo,Consolas,monospace}a>code{background:none;color:inherit}pre{background:var(--md-fill);padding:10px 12px;border-radius:6px;overflow-x:auto;font:12px/1.5 'SF Mono',ui-monospace,Menlo,Consolas,monospace;margin-block:4px}pre code{background:none;padding:0;font:inherit}[dir=rtl] pre{direction:ltr;text-align:left}[dir=rtl] code{direction:ltr;unicode-bidi:isolate}table{width:100%;border-collapse:separate;border-spacing:2px;font:inherit}th,td{padding:6px 8px;border-radius:3px;text-align:start;vertical-align:top}th{background:var(--md-fill-strong);font-weight:600}td{background:var(--md-fill)}:is(th,td) :not(pre)>code{background:transparent}hr{border:0;border-top:1px solid var(--md-rule-strong);margin-block:10px}img{max-width:100%;height:auto;border-radius:4px}</style>
+<meta name="claude:report-ref" content="70710d79-7513-8605-b4f3-acb7c39c4f22"><title>Grantmaking Hackathon Strategy: Pivot from AI Safety Team Matching to Evaluable Proposal Memos</title></head><body>
+<h1>Grantmaking 50x: What to Build This Weekend — Evidence Review and Recommendation</h1>
+<p><strong>Bottom line: Stop leading with &quot;Tinder for AI Safety.&quot; Pivot the headline to Track B, as an applicant-side &quot;evaluable proposal&quot; memo whose hard-to-fake parts are pre-registered outcomes, scored 12-month forecasts, verifiable track-record links and named vouches. Keep only one piece of the Tinder build: the project card, which becomes the memo.</strong> The evidence says the binding constraint is the time of trusted grantmakers and the shortage of proven founders, not people failing to find each other. The hackathon host, Mangrove, already runs an AI-safety team-matching product, so a matching platform would score poorly on neglectedness and would be pitching the host its own product.</p>
+<h2>TL;DR</h2>
+<ul>
+<li><strong>The bottleneck is evaluator time and trust, not matching.</strong> Coefficient Giving says AI safety is &quot;extremely bottlenecked on grantmakers&quot;, that it expects to move about $1B in AI grants in 2026, and that &quot;one fewer grantmaker usually means those millions will just sit in an account.&quot; grantmaking.ai's $1M round drew 581 applications for three reviewers, and the funder had to finalize a third of the grants because &quot;quality grant reviewer time is hard to come by.&quot; More teams and more proposals feed the bottleneck rather than relieve it (high confidence).</li>
+<li><strong>&quot;Tinder for AI safety&quot; is not neglected and is risky to pitch.</strong> Mangrove describes itself as &quot;software to match people with shared AIS interests into teams that complete projects.&quot; It has a 62-person alpha and plans to use hackathons to grow its matching user base. AI Safety Camp, Nonlinear Network (one application to 60+ funders) and the defunct EA Impact CoLabs cover most of the rest of the pitch. The best case for it is as a feeder into Mangrove's planned &quot;track-record system&quot;, not as a standalone product (high confidence).</li>
+<li><strong>Build the narrow Track B wedge.</strong> An AI interviewer asks questions and never writes prose. It produces a fixed 1-page memo: criteria scores, 2–3 pre-registered outcomes, four 12-month probability forecasts, verifiable evidence of past work, and up to two named vouches. The memo goes into a funder view and a calibration ledger. This directly answers two judge-side signals: Manifund's stated interest in AI that &quot;ask[s] questions to help [grantees]&quot; write proposals, and evidence that AI-polished text loses predictive value. Run a 30-proposal validation on public grantmaking.ai and Manifund applications before Sunday (moderate confidence that this beats the alternatives on the 65% criterion).</li>
+</ul>
+<h2>Key Findings</h2>
+<ol>
+<li><strong>Grantmaker capacity is the binding constraint named by the people who control the money.</strong> Luke Muehlhauser (Coefficient Giving, May 13 2026) says &quot;most of this capital is bottlenecked on a tiny number of grant and investment advisors&quot;. He says CG has shifted toward headhunting founders for gaps &quot;we haven't gotten good applications for&quot;. CG extended its hiring deadline &quot;due to insufficient applications.&quot; Founders are the second bottleneck: Ryan Kidd wrote that &quot;AI safety &amp; security is bottlenecked on founders and general managers, not funding.&quot;[1]</li>
+<li><strong>More applications make this worse unless they are cheaper to evaluate.</strong> grantmaking.ai got 138 applications on deadline day alone. It could not post the public reviews it had promised because &quot;given the super scarce time of grantmakers - it was completely unfeasible.&quot;[2] The LTFF says it &quot;rarely give[s] feedback to rejected applicants.&quot;[3]</li>
+<li><strong>Funders mostly judge people, not prose.</strong> VCs rank the team as the most important factor (Gompers et al.: 47% say it is the top factor, and 96% cite it as a driver of success).[4][5] Manifund got better AI scores by telling the model that &quot;the abilities of the grantee and feasibility and importance of the proposal mattered more than how well-written it was&quot;. Ryan Kidd's public endorsements on grantmaking.ai lean on credentials, backchannel references and prior screening (&quot;previously accepted by Ambitious Impact and 5050&quot;).</li>
+<li><strong>AI can triage, but a polished-text signal collapses.</strong> Manifund's Claude-based scorer reached AUC 0.90 on 530 proposals, but a bag-of-words model reached 0.88. On Freelancer.com, an AI cover-letter tool cut the correlation between letter tailoring and callbacks by 51%.[6][7] An AI coach that writes the proposal would destroy the signal it is meant to improve.</li>
+<li><strong>Human review is noisy too, so structure and feedback loops have room to help.</strong> NIH reviewers showed essentially zero agreement on the same applications (Krippendorff's α ≈ 0.02).[8] GPT-4 feedback overlapped with human reviewers about as much as two humans overlapped with each other.[9]</li>
+<li><strong>Ghost Social has pivoted.</strong> Its live product is a host-to-sponsor marketplace for in-person events that shows sponsors only &quot;excellent&quot; or &quot;great&quot; fits.[10] Seth's description of AI-mediated people matching fits its earlier attendee-matching product.[11][12] The transferable mechanism is fit tiers that push only top matches to the scarce side, not transcript-based recommendations.</li>
+</ol>
+<h2>Option Comparison</h2>
+<p>Scores are my judgment calls (inference), out of 10, for each judging criterion.</p>
+<div class="md-table" role="group" aria-label="Table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Bottleneck targeted</th>
+<th>Evidence that bottleneck binds</th>
+<th>65% Solves</th>
+<th>25% Neglected</th>
+<th>10% Clarity</th>
+<th>Buildable in ~40h</th>
+<th>Main risk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A. Tinder, 14 pages</td>
+<td>Talent discovery / team formation</td>
+<td>Weak–moderate (founders yes; &quot;can't find each other&quot; weakly evidenced)</td>
+<td>3</td>
+<td>2 (Mangrove, AISC, Nonlinear, CoLabs)</td>
+<td>3</td>
+<td>Poor: too broad</td>
+<td>Cold start; duplicates host; adds load to evaluators</td>
+</tr>
+<tr>
+<td>A2. Narrow Tinder / intake for AISC or Mangrove</td>
+<td>Between-cohort team formation</td>
+<td>Weak</td>
+<td>4</td>
+<td>2</td>
+<td>6</td>
+<td>Good</td>
+<td>Host already does it; &quot;more teams&quot; ≠ more evaluated teams</td>
+</tr>
+<tr>
+<td><strong>B. Applicant-side evaluable memo + forecast ledger</strong></td>
+<td>Grantmaker minutes per decision; no outcome feedback loop</td>
+<td><strong>Strong</strong> (CG, grantmaking.ai, LTFF)</td>
+<td><strong>7</strong></td>
+<td><strong>6</strong></td>
+<td><strong>8</strong></td>
+<td><strong>Good</strong></td>
+<td>Goodhart; funders may not trust applicant-produced memos</td>
+</tr>
+<tr>
+<td>C. Trust-network pre-filter / vouching</td>
+<td>Scarce trusted judgment</td>
+<td>Strong (funders rely on references)</td>
+<td>6</td>
+<td>4 (grantmaking.ai endorsements, Manifund regrantors exist)</td>
+<td>6</td>
+<td>Medium (needs a network to demo)</td>
+<td>Insularity, nepotism, cold start</td>
+</tr>
+<tr>
+<td>D. Hybrid: swipe card = memo, vouches, top-tier funder view</td>
+<td>Both</td>
+<td>Mixed</td>
+<td>5</td>
+<td>4</td>
+<td>5</td>
+<td>Medium</td>
+<td>Dilutes both tracks; judges see two half-ideas</td>
+</tr>
+<tr>
+<td><strong>D′. B-first hybrid (recommended)</strong>: B as the core + vouch fields + fit-tier funder view; Tinder reduced to &quot;export your Mangrove team into a memo&quot;</td>
+<td>Grantmaker time, with a light nod to teams</td>
+<td>Strong</td>
+<td><strong>7–8</strong></td>
+<td><strong>6</strong></td>
+<td>8</td>
+<td>Good</td>
+<td>Scope creep</td>
+</tr>
+<tr>
+<td>E. Evaluator-training drills (&quot;grantmaker gym&quot;)</td>
+<td>Supply of trusted grantmakers</td>
+<td>Strong (root cause)</td>
+<td>6</td>
+<td>5 (cohort and course proposed by others, not built)</td>
+<td>7</td>
+<td>Good (Seth's ITS stack)</td>
+<td>Training efficacy for review is weakly evidenced; labels (expert ratings) ≠ truth</td>
+</tr>
+<tr>
+<td>F. Team-to-funder routing with fit tiers</td>
+<td>Applicants applying to the wrong funder</td>
+<td>Moderate</td>
+<td>4</td>
+<td>3 (Nonlinear Network, AISafety.com funding list, grantmaking.ai)</td>
+<td>7</td>
+<td>Good</td>
+<td>Routing doesn't reduce total evaluation work</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>Why D′ over E:</strong> E attacks the deepest cause, the supply of grantmakers. But its 40-hour demo can't show what judges need to believe: that a drill makes someone a better grantmaker. The literature on reviewer training is thin (see Q4). D′ can show a funder-visible time saving and a falsifiable feedback loop this weekend, and its forecast ledger becomes E's training data later. Put E in the appendix as &quot;phase 2.&quot;</p>
+<h2>Recommendation</h2>
+<h3>1. Direction and narrowest wedge</h3>
+<p><strong>Name it something like &quot;Evaluable&quot;: proposals funders can judge in five minutes and score in twelve months.</strong> Submit to Track B (Evaluate).</p>
+<p>The wedge has three screens:</p>
+<ol>
+<li><strong>Applicant interview.</strong> The AI asks and never writes. It is grounded in funder criteria such as a weighted factor model and reasoning-transparency norms, and its job is to elicit, not polish. It asks for: the theory of change in the applicant's own words (grantmaking.ai already requires the description to be &quot;100% human-written&quot;); 2–3 pre-registered, checkable 12-month outcomes; four probability forecasts on those outcomes; links to past work such as repos, papers, prior grants and MATS/AISC/BlueDot participation; budget lines; and up to two named vouchers with their relationship to the applicant.[13]</li>
+<li><strong>Fixed 1-page memo.</strong> It contains criteria scores (AI-suggested, explicitly flagged as noisy), the outcomes, the forecasts, verified evidence, vouches, and &quot;what would make this fail&quot; in the applicant's words. Same format every time, so a reviewer can learn to read it fast.</li>
+<li><strong>Funder view and calibration ledger.</strong> Memos are fit-tiered, Ghost-style: only &quot;strong&quot; and &quot;verified-evidence&quot; memos are pushed to a funder's queue. The ledger stores every forecast with a resolution date, so 12 months later the applicant's calibration becomes a signal no AI can fake.</li>
+</ol>
+<h3>2. What to cut</h3>
+<p>Cut swiping, chat, calendar/booking, community, learn, idea library, opportunities board, settings and admin. Cut the meeting-transcript ingestion: it adds a consent problem and no judge-relevant evidence. Keep the onboarding quiz only as the start of the memo interview. Keep &quot;project + team&quot; as memo header fields. Reframe team formation as &quot;teams formed on Mangrove, AISC or SPAR export straight into a memo.&quot; That turns the host into a partner instead of a competitor.</p>
+<h3>3. Framing and evidence to cite</h3>
+<p>The argument: <strong>Money is waiting on grantmaker minutes. Every new proposal costs minutes, and AI-polished proposals cost more minutes while carrying less signal. So make each proposal cheaper to judge and checkable later, using signals that writing quality can't fake.</strong></p>
+<p>The strongest evidence, in order:</p>
+<ol>
+<li>Muehlhauser: grantmaker bottleneck; &quot;one fewer grantmaker usually means those millions will just sit in an account.&quot;[14]</li>
+<li>grantmaking.ai: 581 applications, 143 screened out, 91 endorsed, 33 funded, three reviewers, a third of grants finalized by the funder because reviewer time was scarce.[15]</li>
+<li>Manifund AI scoring: AUC 0.90 vs 0.88 for bag-of-words. Writing quality misleads the model, and Manifund says it is interested in AI that helps grantees by asking questions.</li>
+<li>Cui, Dias &amp; Ye: a 51% fall in the predictive value of tailored cover letters after an AI tool arrived, with employers shifting toward work history.[7][16]</li>
+<li>Gompers et al. and Ryan Kidd's endorsement reasoning: team and track record dominate, so the memo puts verifiable evidence first.[17]</li>
+<li>Pier et al. 2018: near-zero agreement among NIH reviewers, so a structured format is a reasonable first fix.[18]</li>
+<li>LTFF: rarely gives feedback to rejected applicants, so applicants get no learning signal; the interview gives one without costing evaluators time.[3]</li>
+<li>Liang et al.: LLM feedback overlaps with humans about as much as humans overlap with each other, and 57.4% of researchers found it helpful.[9] That supports AI feedback to applicants, not AI decisions.</li>
+</ol>
+<p><strong>How this could be wrong</strong> (put this in the write-up):</p>
+<ul>
+<li>Funders may distrust applicant-produced memos and redo the diligence anyway. Then the time saving is zero. The pilot threshold below tests this.</li>
+<li>Applicants will game forecasts by sandbagging. Mitigation: show calibration and ambition together, and let funders see the outcomes the applicant chose.</li>
+<li>Small grants are already fast. BlueDot decides in about 5 days with a median grant around $1,500,[19][20] so the value sits in the $20k–$200k band and in open rounds like grantmaking.ai.</li>
+<li>The real constraint for CG is creating projects (headhunting founders), not reviewing incoming ones. Then Track B tools only help the long tail, and Option E or founder-sourcing matters more.</li>
+<li>Manifund or grantmaking.ai could build this themselves in a week. That is fine as an outcome, so frame the work as a spec and dataset they can adopt.</li>
+</ul>
+<h3>4. Validation to run before Sunday (assign to Michael and Kavya)</h3>
+<ul>
+<li><strong>Count the gap.</strong> Take 30 public proposals from grantmaking.ai and Manifund. Code how many state checkable 12-month outcomes, give any probability estimates, or link verifiable past work. If fewer than one-third have checkable outcomes, that is your neglectedness evidence.</li>
+<li><strong>Time test.</strong> Ask 3–5 people (hackathon peers or mentors) to rate 6 proposals as originals and 6 as memos. Record minutes per decision and rating agreement. Pre-set the threshold: memos cut reading time by ≥40% without lowering agreement with grantmaking.ai's actual endorse/not-endorse outcome.</li>
+<li><strong>Fidelity check.</strong> Run the memo extractor on endorsed vs non-endorsed applications. Report whether the memo's &quot;verified evidence&quot; field separates them better than proposal length does, as a cheap echo of Manifund's bag-of-words caveat.</li>
+<li>Report the results honestly in the video, even if they are null.</li>
+</ul>
+<p><strong>Pilot proposal for the write-up (post-hackathon).</strong> Partner with one open round (grantmaking.ai or Manifund) for 100 applications, randomizing memo vs no-memo at the reviewer level. Success means: ≥33% less reviewer time per decision; inter-rater agreement no worse; ≥60% of funded applicants' forecasts resolvable at 12 months. Cost under $10K, mostly reviewer stipends.</p>
+<h3>5. Appendix / future work</h3>
+<ul>
+<li>Option E, the &quot;grantmaker gym&quot;: once resolved forecasts and reviewer decisions accumulate, train new grantmakers with mastery-learning drills on past proposals with known outcomes. This plugs into the grantmaking.ai &quot;grantmaker talent development cohort&quot; idea.[21]</li>
+<li>Integration with Mangrove's planned track-record system: team output becomes memo evidence.</li>
+<li>Vouch-weighting: weight vouchers by their past calibration.</li>
+<li>A partial lottery near the funding threshold, citing the second-place writing entry.</li>
+</ul>
+<h2>Details by Research Question</h2>
+<h3>Q1. Where is the real bottleneck?</h3>
+<p><strong>Evidence.</strong></p>
+<ul>
+<li><strong>Coefficient Giving.</strong> Its May 2026 hiring post seeks 10+ grantmakers and calls CG &quot;acutely capacity-constrained&quot; while allocating about $1B in 2026.[22] Muehlhauser says a new grantmaker would &quot;likely move &gt;$30 million, and plausibly &gt;$100 million&quot; in year one. His footnote says founders are &quot;another bottleneck&quot; but that grantmaker time &quot;can be converted into additional founders.&quot; On the 80,000 Hours podcast (recorded August 2026) he argues &quot;there aren't enough grantmakers to allocate it or founders to build the missing safety institutions.&quot;[23] 80,000 Hours' career review says &quot;spending is often limited by staff capacity.&quot;[24]</li>
+<li><strong>Ryan Kidd (MATS).</strong> He calls founders and general managers the bottleneck. In March 2026 he wrote that orgs are &quot;more constrained by senior talent than ever… an abundance of junior talent, but not enough capacity to harness and mentor.&quot;[1][25] About 10% of MATS alumni have founded something, and MATS added a Founding &amp; Fieldbuilding track.[1][26]
+<ul>
+<li>Inference: he will be sympathetic to anything producing founders, but skeptical of tools that mainly add junior people to an already oversupplied junior pool. That is exactly the Tinder risk.</li>
+</ul>
+</li>
+<li><strong>Akshyae Singh</strong> (&quot;AI safety funding mechanisms aren't built for scale,&quot; EA Forum 2026) argues that grantmaking is &quot;fundamentally push-driven.&quot; He cites network concentration in the Bay Area and London and processes &quot;over four months,&quot; and proposes mechanisms that &quot;deploy capital without proportionally requiring grantmaker time.&quot;[27] This is the strongest counterargument to &quot;just hire or train grantmakers.&quot;</li>
+<li><strong>BlueDot (Ben Norman's program).</strong> Rapid Grants go up to $20k with about 5-day average decisions. BlueDot's site reports $4.4M across 1,390 grants; a Dec 3 2026 BlueDot post reports $5M across 1,462 (the figures differ by date).[19][20] BlueDot frames its grantmaking as responding to AI safety being &quot;short on leaders, builders and entrepreneurs&quot;, and says it is more likely to fund course participants and active community members.[19][28]
+<ul>
+<li>Inference: Ben Norman runs a high-volume, low-touch process, where a standard memo format and vouches map directly onto his workflow.</li>
+</ul>
+</li>
+<li><strong>grantmaking.ai</strong> (launch post): &quot;The ecosystem's biggest bottleneck isn't money, it's grantmaker capacity.&quot;[21]</li>
+</ul>
+<p><strong>Judges (inference).</strong></p>
+<ul>
+<li>Austin Chen and Saul Munn run Manifund, which already publicly AI-scores every proposal and is &quot;interested in… helping grantees write proposals&quot; with AI. They will reward something that slots into that pipeline and punish something that duplicates it. I could not retrieve personal posts by Austin or Saul in this session. Note that the Manifund AI-evaluation post was written by Caroline Ellison, not Austin.</li>
+<li>Ryan Kidd: founders, references, speed.</li>
+<li>Sydney Garfinkel (Gates background): likely to value standardized diligence and outcome measurement. I found no public writing to verify this.</li>
+</ul>
+<p><strong>What funders evaluate and feedback norms.</strong></p>
+<ul>
+<li>The LTFF says it weighs &quot;individual talent heavily&quot; and &quot;rarely give[s] feedback to rejected applicants,&quot; and had been &quot;overwhelmed with requests for feedback.&quot;[3][29][30]</li>
+<li>AI Safety Camp says &quot;there is no realistic way we can give personal feedback to all team member applicants.&quot;[31]</li>
+<li>Applicant-side feedback is therefore a real, stated gap. <strong>Confidence: high</strong> that evaluator time and trust bind; <strong>moderate</strong> on its relative weight vs founder supply.</li>
+</ul>
+<h3>Q2. Prior art for &quot;Tinder for AI safety&quot;</h3>
+<ul>
+<li><strong>Mangrove itself.</strong> Its grantmaking.ai listing describes the platform:
+<ul>
+<li>Purpose: &quot;software to match people with shared AIS interests into teams that complete projects.&quot;</li>
+<li>Traction: a 62-person alpha with 14 ideas posted and 7 kicked off.</li>
+<li>Plans: &quot;Host hackathons on Mangrove to grow the user base. This will improve matchmaking.&quot; It also aims to support Apart Research hackathon matchmaking and to build a &quot;track-record system… that employers and grantmakers could use.&quot;[32]</li>
+<li>Funding: it received $18K via Lightcone.</li>
+<li>This is the single most decision-relevant finding. The team's differentiation claim (&quot;None of them help people form a team around a gap&quot;) is <strong>false as stated</strong>: the host does team formation around projects.</li>
+</ul>
+</li>
+<li><strong>AI Safety Camp.</strong> Research leads propose projects, team members apply, and leads select them. AISC10 accepted 192 of 420 applicants. AISC's own funding case for its 10th edition reports team applications &quot;steady though per year (229 for '22; 219 for '23; 222 for '24).&quot; Cohort-based and timed, so Seth's &quot;between cohorts&quot; observation is correct.</li>
+<li><strong>Nonlinear Network.</strong> A &quot;common application of AI safety&quot; to 50–60+ funders, who stay anonymous until they fund.[33][34] An EA Forum funding-landscape review reports that &quot;The Nonlinear Network and Lightspeed Grants received 500 and 600 applications, respectively, for relatively low amounts of available funding&quot; in 2023. &quot;Apply to several funders at once&quot; is therefore not new.[35]</li>
+<li><strong>EA Impact CoLabs.</strong> Closed in 2022 after calculating the &quot;throughput of volunteers and projects we would need to achieve a take-off trajectory.&quot; Its volunteers became demotivated.[36] This confirms the cold-start risk named in the team's own doc.</li>
+<li><strong>YC Co-Founder Matching.</strong> YC's Startup School page claims &quot;Over 100,000 matches made.&quot; A &quot;match&quot; there is an accepted invite, not a co-founder pair, according to a YC team member on Hacker News. A YC partner wrote on Hacker News in February 2023 that &quot;over 20 teams that met on the site have gotten funded by YC.&quot; YC does not publish conversion rates, and one user reported about 150 matches leading to 1 co-founder.
+<ul>
+<li>Inference: matching works at massive scale with a downstream funder (YC) pulling demand. AI safety has neither the scale nor a single pulling funder.</li>
+</ul>
+</li>
+<li><strong>Not verified this session:</strong> &quot;AI Safety Roster,&quot; &quot;AI Safety Connect,&quot; SPAR and Catalyze details, Swapcard data, and the research-collaboration matchers. Treat the team's directory names as unverified.</li>
+</ul>
+<h3>Q3. Feasibility of AI feedback and pre-screening</h3>
+<ul>
+<li><strong>Manifund</strong> (Oct 2026): Claude Opus 5.5 scored 530 proposals.
+<ul>
+<li>Results: AUC 0.90 against a 15% funded base rate; bag-of-words reached AUC 0.88.</li>
+<li>What helped and didn't: GPT-6 Sol was &quot;too generous&quot;; web search &quot;barely seemed to improve the evals&quot;; the prompt worked better when told writing quality matters less than the grantee's abilities.</li>
+<li>Manifund names &quot;helping grantees write proposals: maybe AI can ask questions&quot; as a next step.</li>
+<li>Implications: (a) funded-or-not labels are partly driven by offline pre-arrangement; (b) text features alone carry most of the predictable signal; (c) an applicant-side tool must add <em>new</em> information (evidence, forecasts, vouches), not better text.</li>
+</ul>
+</li>
+<li><strong>Liang et al. (NEJM AI).</strong> Over 4,800 papers. GPT-4 overlapped with human reviewers by 30.85% (Nature journals) and 39.23% (ICLR), versus 28.58% and 35.25% between two humans. 57.4% of researchers found the feedback helpful, but GPT-4 &quot;struggles to provide in-depth critique of method design.&quot;[9][37] This supports AI as an applicant-side coach, not as a judge.</li>
+<li><strong>Goodhart risk.</strong> Cui, Dias &amp; Ye used &quot;eight months of data from two leading skill categories, PHP and Internet Marketing, covering 5 million cover letters submitted to over 100,000 jobs.&quot; This was after Freelancer.com launched its &quot;AI Bid Writer&quot; in April 2023. The tailoring–callback correlation fell 51% (52% in the latest version of the paper), and employers moved toward &quot;past work experience… less susceptible to AI.&quot; grantmaking.ai warns that &quot;purely AI-written content tends to score poorly with reviewers.&quot;[13]
+<ul>
+<li>Design consequence: the AI must elicit and never draft. The memo should weight artifacts that are hard to fake.</li>
+</ul>
+</li>
+<li><strong>Existing products.</strong> Alma Grants describes itself as &quot;AI-native infrastructure for philanthropy: application review, an AI workspace for grantmaking, and an AI safety funder toolkit&quot;, which is funder-side.[38] Fluxx, Submittable and Temelio sell funder-side summarization and screening.[39][40][41] I found no applicant-side tool built around pre-registered outcomes and scored forecasts for AI safety funders (moderate confidence it is neglected; absence of evidence from limited searching).</li>
+<li><strong>Not verified this session:</strong> Stanford Impact Labs' $200 vs $3,000 ranking, &quot;la Caixa&quot; pre-screening, and funder-agency AI policies.</li>
+</ul>
+<h3>Q4. What predicts success?</h3>
+<ul>
+<li>
+<p><strong>Personnel selection</strong> (Sackett et al. 2022, as reported by secondary sources; check against Table 3 before quoting):[42]</p>
+<div class="md-table" role="group" aria-label="Table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Predictor</th>
+<th>Validity (Sackett et al. 2022)</th>
+<th>Older figure (Schmidt &amp; Hunter 1998)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Structured interviews</td>
+<td>.42</td>
+<td>.51</td>
+</tr>
+<tr>
+<td>Job knowledge tests</td>
+<td>.40</td>
+<td>.48</td>
+</tr>
+<tr>
+<td>Work samples</td>
+<td>.33</td>
+<td>.54</td>
+</tr>
+<tr>
+<td>General cognitive ability</td>
+<td>.31</td>
+<td>.51</td>
+</tr>
+<tr>
+<td>Unstructured interviews</td>
+<td>.19</td>
+<td>.38</td>
+</tr>
+<tr>
+<td>Years of experience</td>
+<td>.07</td>
+<td>.18</td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>Inference: structured elicitation and evidence of real work beat free-form judgment. The memo is a structured interview plus a work-sample pointer.</li>
+</ul>
+</li>
+<li>
+<p><strong>Grant review reliability.</strong> Pier et al. (2018): 43 reviewers rating 25 NIH applications showed &quot;no agreement&quot; (α = 0.024).[8][18] Fang et al., Li &amp; Agha, and the lottery literature were not retrieved this session; the second-place writing entry covers lotteries.</p>
+</li>
+<li>
+<p><strong>Ventures.</strong> Gompers et al. surveyed 885 VCs: team was the top factor for 47%, and was cited for success by 96% and failure by 92%.[4][5] A 2026 follow-up with 1,234 VCs says this is &quot;unchanged.&quot;[43]</p>
+</li>
+<li>
+<p><strong>Seth's intuition is supported.</strong> Judging ideas in advance is the least reliable part; people and their evidence carry more of the signal. That argues for vouches plus track record plus scored forecasts over AI idea-grading.</p>
+</li>
+<li>
+<p><strong>Evaluator training.</strong> The 2023 Cochrane review by Hesselberg, Dalsbø, Stromme, Svege &amp; Fretheim (&quot;Reviewer training for improving grant and journal peer review&quot;) concludes that &quot;Evidence from 10 RCTs suggests that training peer reviewers may lead to little or no improvement in the quality of peer review.&quot; Only 2 of the 10 RCTs involved grant reviewers. In grant review, structured individual feedback had &quot;little or no effect&quot; on inter-reviewer agreement (1 RCT, 41 reviewers, low-certainty evidence). Treat training efficacy as unproven. grantmaking.ai has floated &quot;a formal grantmaker talent development cohort,&quot; and a 2026 EA Forum post proposes a &quot;BlueDot AI Safety Grantmaking Fundamentals course.&quot;[21][44] So Option E is proposed by others but not built: partially neglected.</p>
+</li>
+</ul>
+<h3>Q5. Ghost Social and transferable mechanisms</h3>
+<ul>
+<li><strong>What it does today.</strong> ghostsocial.ai describes &quot;sponsorship for real-life moments.&quot; Hosts publish events; Ghost &quot;privately sends it to the sponsors it's an excellent or great fit for… good and okay matches are never made&quot;; &quot;sponsors always reach out first&quot;; attendee matching is free; there is an AI voice interview.[10]</li>
+<li><strong>What it did before.</strong> Its older terms describe &quot;AI-powered tools for social matching, networking, and community building&quot; through a &quot;Ghost&quot; agent you &quot;Talk, Chat, or Type&quot; with.[12] Tracxn lists it as an unfunded attendee-networking platform.[11] A Chicago Tech Week event required &quot;the Ghost AI intake.&quot;[45]</li>
+<li><strong>Reconciliation.</strong> Seth's description matches the earlier attendee-matching product; the public site now leads with the sponsor marketplace. I found no evidence of cross-network transcript RAG beyond intake interviews (unverified).</li>
+<li><strong>What transfers.</strong> (1) Fit tiers, with only top tiers pushed to the scarce side. (2) The scarce side initiates contact, so funders reach out first, which protects their time. (3) Voice or chat intake that builds a structured profile. All three are in the recommended design.</li>
+</ul>
+<h3>Q6. Option notes</h3>
+<ul>
+<li><strong>A/A2</strong> fail the 65% test unless one of two things is true: evidence that good founders fail to find co-founders <em>and</em> that funders would fund those teams, or the product is pitched explicitly as an extension of Mangrove. Neither can be shown by Sunday.</li>
+<li><strong>C</strong> is valuable but needs an existing trust graph to demo. Fold it into B as named vouches.</li>
+<li><strong>F</strong> overlaps with Nonlinear Network and AISafety.com's funding list.[34][35]</li>
+<li><strong>Team fit for D′.</strong> Seth builds the interviewer and ledger, using ITS skills in elicitation and mastery. Michael runs the 30-proposal coding and the agreement statistics. Kavya writes the criteria and policy-demand fields, and the &quot;how this could be wrong&quot; section. Mewni designs the memo and the funder view, which is the visual centerpiece of the video.</li>
+</ul>
+<h2>Caveats</h2>
+<ul>
+<li><strong>Thinly sourced or late-2026 items.</strong> BlueDot totals differ by date ($4.4M/1,390 vs $5M/1,462).[19][20] The grantmaking.ai application count is 581 on the results page and 584 in the August 14 2026 retrospective.[46] The &quot;How to Actually Spend Billions on AI Safety&quot; post was seen only in a mirror, and its author was not confirmed.</li>
+<li><strong>Not verified this session.</strong> Julian Hazell's 30–60 estimate, Scott Alexander's comment, Stanford Impact Labs' figures, AI Safety Roster/Connect, Sydney Garfinkel's views, and the referral-hiring, forecasting-training and lottery literatures.</li>
+<li><strong>Corrections to the brief.</strong> The Manifund AI-scoring post is by Caroline Ellison. The grantmaking.ai retrospective was published August 14 2026, not in Q4. Mangrove is itself a team-matching platform.</li>
+<li><strong>Evidence vs inference.</strong> The option scores are my judgments, not measurements. The recommendation would change if the weekend validation finds that memos do <em>not</em> cut reading time, or if mentors report that funders would ignore applicant-produced memos.</li>
+</ul>
+<h2>Sources</h2>
+<ol>
+<li><a href="https://x.com/ryan_kidd44/status/2057893350158880844" rel="noopener noreferrer nofollow">Ryan Kidd on X: &quot;MATS Autumn 2026 applications are live! We also have new Founding &amp; Fieldbuilding and Biosecurity tracks! Come build the AI safety &amp; security institutions of the future!&quot; / X</a></li>
+<li><a href="https://grantmaking.substack.com/p/grantmakingai-launch-round-retrospective" rel="noopener noreferrer nofollow">grantmaking.ai launch round retrospective &amp; what’s next</a></li>
+<li><a href="https://forum.effectivealtruism.org/posts/ee8Pamunhqabucwjq/long-term-future-fund-ask-us-anything-september-2023" rel="noopener noreferrer nofollow">Long-Term Future Fund Ask Us Anything (September 2023) — EA Forum</a></li>
+<li><a href="https://sites.insead.edu/facultyresearch/research/file.cfm?fid=61159" rel="noopener noreferrer nofollow">How Do Venture Capitalists Make Decisions?∗ Paul Gompers</a></li>
+<li><a href="https://www.sciencedirect.com/science/article/abs/pii/S0304405X19301680" rel="noopener noreferrer nofollow">How do venture capitalists make decisions? - ScienceDirect</a></li>
+<li><a href="https://blog.pebblous.ai/blog/ai-application-signal-hiring-bottleneck/en/" rel="noopener noreferrer nofollow">AI-Written Applications Push Hiring to Experience</a></li>
+<li><a href="https://decodeecon.substack.com/p/how-ai-killed-the-cover-letter" rel="noopener noreferrer nofollow">How AI Killed the Cover Letter - by Abdullah Al Bahrani</a></li>
+<li><a href="https://digitalcommons.wcupa.edu/cgi/viewcontent.cgi?article=1061&amp;context=eng_facpub" rel="noopener noreferrer nofollow">Low agreement among reviewers evaluating the same NIH grant applications</a></li>
+<li><a href="https://arxiv.org/abs/2310.01783" rel="noopener noreferrer nofollow">[2310.01783] Can large language models provide useful feedback on research papers? A large-scale empirical analysis</a></li>
+<li><a href="https://ghostsocial.ai/how-it-works/" rel="noopener noreferrer nofollow">Ghost Social — sponsorship for real-life moments</a></li>
+<li><a href="https://tracxn.com/d/companies/ghost-social/__oRFmfvZhwzqyijoN9_Ud_m_5YSxYWJWBQTyOTuOoyIc" rel="noopener noreferrer nofollow">Ghost Social - 2026 Company Profile &amp; Competitors - Tracxn</a></li>
+<li><a href="https://ghostsocial.ai/tos" rel="noopener noreferrer nofollow">Terms of Service</a></li>
+<li><a href="https://app.grantmaking.ai/apply/launch" rel="noopener noreferrer nofollow">grantmaking.ai Launch Round</a></li>
+<li><a href="https://multipliercg.substack.com/p/ai-safety-is-extremely-bottlenecked" rel="noopener noreferrer nofollow">AI safety is extremely bottlenecked on grantmakers</a></li>
+<li><a href="https://grantmaking.aisafety.com/results/launch" rel="noopener noreferrer nofollow">grantmaking.ai Launch Round results</a></li>
+<li><a href="https://arxiv.org/pdf/2509.25054" rel="noopener noreferrer nofollow">Signaling in the Age of AI: Evidence from Cover Letters</a></li>
+<li><a href="https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2801385" rel="noopener noreferrer nofollow">How Do Venture Capitalists Make Decisions? by Paul A. Gompers, Will Gornall, Steven N. Kaplan, Ilya A. Strebulaev :: SSRN</a></li>
+<li><a href="https://www.pnas.org/doi/10.1073/pnas.1714379115" rel="noopener noreferrer nofollow">Low agreement among reviewers evaluating the same NIH grant applications</a></li>
+<li><a href="https://x.com/BlueDotImpact/status/2128279185189745139" rel="noopener noreferrer nofollow">BlueDot Impact on X: &quot;BlueDot began grantmaking in September 2025. We realized AI Safety was short on leaders, builders and entrepreneurs, and moved to get people into these roles. We've since awarded 5 million dollars across 1,462 Rapid Grants, all while keeping turnaround time below five days.&quot; /</a></li>
+<li><a href="https://bluedot.org/grants" rel="noopener noreferrer nofollow">Grants for AI safety and biosecurity</a></li>
+<li><a href="https://forum.effectivealtruism.org/posts/JjxMWQqHKXbyuuJBZ/we-re-building-grantmaking-ai-public-funding-infrastructure" rel="noopener noreferrer nofollow">We’re building grantmaking.ai - public funding infrastructure for AI safety — EA Forum</a></li>
+<li><a href="https://forum.effectivealtruism.org/posts/sHF2yjAnNNhxZ56jf/coefficient-giving-is-hiring-grantmakers-and-senior" rel="noopener noreferrer nofollow">Coefficient Giving is hiring grantmakers and senior generalists across our Global Catastrophic Risks teams — EA Forum</a></li>
+<li><a href="https://forum.effectivealtruism.org/posts/9P4r7HvvEvXtrw7En/luke-muehlhauser-on-the-most-important-ai-safety-work-nobody" rel="noopener noreferrer nofollow">Luke Muehlhauser on the most important AI safety work nobody is doing — EA Forum</a></li>
+<li><a href="https://80000hours.org/career-reviews/ai-safety-grantmaking/" rel="noopener noreferrer nofollow">Grantmaking for AI safety</a></li>
+<li><a href="https://x.com/ryan_kidd44/status/2036997751909867560" rel="noopener noreferrer nofollow">Ryan Kidd on X: &quot;In 2026, AI safety orgs/teams are more constrained by senior talent than ever, which is exacerbated by AI automation. There is an abundance of junior talent, but not enough capacity to harness and mentor.&quot; / X</a></li>
+<li><a href="https://www.lesswrong.com/posts/yw9B5jQazBKGLjize/ai-safety-undervalues-founders" rel="noopener noreferrer nofollow">AI safety undervalues founders — LessWrong</a></li>
+<li><a href="https://forum.nunosempere.com/posts/WvJffkdLvW7DwEZdc/ai-safety-funding-mechanisms-aren-t-built-for-scale" rel="noopener noreferrer nofollow">AI safety funding mechanisms aren't built for scale</a></li>
+<li><a href="https://devgrantsdaily.com/items/2026-09-20-bluedot-rapid-grants/" rel="noopener noreferrer nofollow">BlueDot Impact Rapid Grants: up to $20,000, rolling applications</a></li>
+<li><a href="https://forum.effectivealtruism.org/posts/nLxpFeEs6kAdgjRWz/the-long-term-future-fund-has-room-for-more-funding-right?commentId=7h92Arb26pCGBgvvo" rel="noopener noreferrer nofollow">The Long-Term Future Fund has room for more funding, right now — EA Forum</a></li>
+<li><a href="https://ea.greaterwrong.com/posts/nLxpFeEs6kAdgjRWz/the-long-term-future-fund-has-room-for-more-funding-right" rel="noopener noreferrer nofollow">The Long-Term Future Fund has room for more funding, right now - Effective Altruism forum viewer</a></li>
+<li><a href="https://www.lesswrong.com/posts/Kd2cbLXQxCCRRQDcH/theory-of-change-for-ai-safety-camp" rel="noopener noreferrer nofollow">Theory of Change for AI Safety Camp — LessWrong</a></li>
+<li><a href="https://app.grantmaking.ai/projects/25759d1e-e119-48d2-81b2-ab2da46deb30" rel="noopener noreferrer nofollow">Mangrove: Matchmaking for AI Safety</a></li>
+<li><a href="https://www.nonlinear.org/network.html" rel="noopener noreferrer nofollow">Nonlinear Network</a></li>
+<li><a href="https://app.grantmaking.ai/projects/37bd0d91-2c2e-4682-a5d8-10230f9d507f" rel="noopener noreferrer nofollow">Nonlinear Network</a></li>
+<li><a href="https://aisafety.info/questions/6703/I-want-to-work-on-AI-safety-How-can-I-get-funding" rel="noopener noreferrer nofollow">I want to work on AI safety. How can I get funding?</a></li>
+<li><a href="https://forum.effectivealtruism.org/posts/giKLP5snkAiKGut4t/announcing-the-launch-of-ea-impact-colabs-beta-request-for" rel="noopener noreferrer nofollow">Announcing the launch of EA Impact CoLabs (beta) + request for projects, volunteers and feedback — EA Forum</a></li>
+<li><a href="https://github.com/Weixin-Liang/LLM-scientific-feedback" rel="noopener noreferrer nofollow">GitHub - Weixin-Liang/LLM-scientific-feedback: Can large language models provide useful feedback on research papers? A large-scale empirical analysis. · GitHub</a></li>
+<li><a href="https://www.almagrants.com/" rel="noopener noreferrer nofollow">The AI workspace for grantmakers</a></li>
+<li><a href="https://www.trytemelio.com/ai-grants-management" rel="noopener noreferrer nofollow">AI grants management tools for philanthropy</a></li>
+<li><a href="https://www.zeffy.com/blog/grant-management-software" rel="noopener noreferrer nofollow">Grant Management Software: Foundation &amp; Nonprofit Tools 2026</a></li>
+<li><a href="https://www.fluxx.io/ai-grants-management-software" rel="noopener noreferrer nofollow">AI Grants Management Software</a></li>
+<li><a href="https://newmanhumanresources.com/kb/services/selection-methods-predict-performance/" rel="noopener noreferrer nofollow">Which hiring / selection methods actually predict job performance?</a></li>
+<li><a href="https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7769178" rel="noopener noreferrer nofollow">How Do Venture Capitalists Make Decisions? Ten Years Later by Paul A. Gompers, Will Gornall, Steven N. Kaplan, Ilya A. Strebulaev :: SSRN</a></li>
+<li><a href="https://forum.nunosempere.com/posts/npgwfZ6GpypGPKgyZ/how-to-actually-spend-billions-on-ai-safety" rel="noopener noreferrer nofollow">How to Actually Spend Billions on AI Safety</a></li>
+<li><a href="https://luma.com/b1jkz0qq" rel="noopener noreferrer nofollow">Poker &amp; Connections - Chicago Tech Week · Luma</a></li>
+<li><a href="https://app.grantmaking.ai/results/launch" rel="noopener noreferrer nofollow">grantmaking.ai Launch Round results</a></li>
+</ol>
+
+</body></html>

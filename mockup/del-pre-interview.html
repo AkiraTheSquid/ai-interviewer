@@ -1,0 +1,1071 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Del Pre-Interview</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&display=swap">
+<style>
+/* Layout: a one-screen app. Slim header whose bottom seam fills as the interview advances;
+   a 760px conversation column with the composer docked at its foot; a 320px "interview map"
+   rail on wide screens that becomes a slide-over sheet on phones; a full-screen voice orb.
+   Tokens are Delta Drills' own (styles/variables.css): light = its light theme, dark = its navy. */
+:root {
+  --bg: #f5f6f8; --surface: #ffffff; --surface-2: #eef0f4; --panel: #ffffff; --panel-deep: #eef0f4;
+  --border: #d7dbe2; --border-strong: #b7bec9;
+  --text: #33373d; --muted: #4f5661; --muted-dim: #7b8391; --white: #14161a;
+  --del: #6d5dfc; --del-text: #5b47e0; --on-del: #ffffff; --on-orb: #ffffff;
+  --ok: #12703a; --ok-rgb: 18 112 58; --danger: #b3261e; --danger-rgb: 179 38 30;
+  --xp-from: #4f46e5; --xp-to: #0891b2; --xp-glow-rgb: 8 145 178;
+  --tint-rgb: 15 23 42; --tint-k: 0.7;
+  --shadow-soft: rgba(15, 23, 42, 0.1); --shadow-strong: rgba(15, 23, 42, 0.18); --scrim: rgba(15, 23, 42, 0.4);
+  --ui-font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --prose-font: "Newsreader", Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1a1a2e; --surface: #16213e; --surface-2: #1f2440; --panel: #15203c; --panel-deep: #121a32;
+    --border: #2a2a4a; --border-strong: #3a3a63;
+    --text: #e0e0e0; --muted: #9a9aab; --muted-dim: #7d7d92; --white: #ffffff;
+    --del: #6d5dfc; --del-text: #a78bfa; --on-del: #ffffff; --on-orb: #ffffff;
+    --ok: #4ade80; --ok-rgb: 74 222 128; --danger: #f87171; --danger-rgb: 248 113 113;
+    --xp-from: #6366f1; --xp-to: #22d3ee; --xp-glow-rgb: 34 211 238;
+    --tint-rgb: 255 255 255; --tint-k: 1;
+    --shadow-soft: rgba(0, 0, 0, 0.35); --shadow-strong: rgba(0, 0, 0, 0.45); --scrim: rgba(9, 10, 22, 0.62);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1a1a2e; --surface: #16213e; --surface-2: #1f2440; --panel: #15203c; --panel-deep: #121a32;
+  --border: #2a2a4a; --border-strong: #3a3a63;
+  --text: #e0e0e0; --muted: #9a9aab; --muted-dim: #7d7d92; --white: #ffffff;
+  --del: #6d5dfc; --del-text: #a78bfa; --on-del: #ffffff; --on-orb: #ffffff;
+  --ok: #4ade80; --ok-rgb: 74 222 128; --danger: #f87171; --danger-rgb: 248 113 113;
+  --xp-from: #6366f1; --xp-to: #22d3ee; --xp-glow-rgb: 34 211 238;
+  --tint-rgb: 255 255 255; --tint-k: 1;
+  --shadow-soft: rgba(0, 0, 0, 0.35); --shadow-strong: rgba(0, 0, 0, 0.45); --scrim: rgba(9, 10, 22, 0.62);
+  color-scheme: dark;
+}
+
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--ui-font); overflow: hidden; }
+*, *::before, *::after { box-sizing: border-box; }
+button { font: inherit; color: inherit; }
+svg { display: block; }
+:focus-visible { outline: 2px solid var(--del-text); outline-offset: 2px; }
+
+.app { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+
+/* ---------- header ---------- */
+.top { flex: none; background: var(--panel); position: relative; z-index: 5; }
+.top-in {
+  display: flex; align-items: center; gap: 10px; min-height: 52px; padding-block: 6px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+.brand .del { width: 34px; height: 34px; flex: none; color: var(--muted); }
+.brand-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.brand-t b { font-weight: 600; font-size: 14.5px; color: var(--white); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand-t small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mock {
+  flex: none; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted);
+  border: 1px dashed var(--border-strong); border-radius: 999px; padding: 3px 9px;
+}
+.clock { flex: none; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); min-width: 4ch; text-align: right; }
+.dr-ic {
+  flex: none; width: 34px; height: 34px; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer;
+}
+.dr-ic svg { width: 18px; height: 18px; }
+.dr-ic:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+.dr-ic:disabled { opacity: .35; cursor: default; }
+.seam { height: 3px; background: var(--border); }
+.seam i { display: block; height: 100%; width: var(--p, 0%); background: linear-gradient(90deg, var(--xp-from), var(--xp-to)); transition: width .45s ease; }
+
+.pop {
+  position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); top: 56px; z-index: 20; width: min(300px, calc(100% - 24px));
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 12px; padding: 14px;
+  box-shadow: 0 12px 32px var(--shadow-strong);
+}
+.pop p { margin: 0 0 12px; font-size: 13.5px; color: var(--text); }
+.pop-row { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* ---------- main ---------- */
+.main { flex: 1; min-height: 0; display: flex; }
+.col { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.thread { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable both-edges; }
+.thread, .side, .vm, .vm-q { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.thread-in {
+  max-width: 792px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; padding-block: 28px 16px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* Del's turn: prose, no bubble (tutor.css .ct-msg / .ct-tutor) */
+.ct-msg { animation: ct-rise .32s ease both; }
+.ct-tutor { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; align-items: start; }
+.ct-face .del { width: 34px; height: 34px; color: var(--muted); }
+.ct-prose { font-family: var(--prose-font); font-size: 18.5px; line-height: 1.58; color: var(--text); overflow-wrap: anywhere; padding-top: 3px; }
+.ct-prose p { margin: 0 0 12px; }
+.ct-prose p:last-child { margin-bottom: 0; }
+.ct-prose .ack { color: var(--muted); }
+.fname { font-family: var(--ui-font); font-size: .82em; font-weight: 600; padding: 1px 7px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); white-space: normal; overflow-wrap: anywhere; }
+@keyframes ct-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* "Why I'm asking": the criterion a question feeds, shown on request */
+.why { margin-top: 10px; font-family: var(--ui-font); font-size: 13px; }
+.why summary {
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; color: var(--muted);
+  border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px 3px 8px; user-select: none;
+}
+.why summary::-webkit-details-marker { display: none; }
+.why summary::before { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .15s; margin-left: 2px; }
+.why[open] summary::before { transform: rotate(45deg) translate(-1px, -1px); }
+.why summary:hover { color: var(--text); border-color: var(--border-strong); }
+.why p { margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: rgb(var(--tint-rgb) / calc(.05 * var(--tint-k))); color: var(--text); line-height: 1.5; max-width: 60ch; }
+.why b { color: var(--del-text); font-weight: 600; }
+
+/* the applicant's turn (tutor.css .ct-bubble.ct-learner, with del-rail's hairline) */
+.ct-bubble {
+  align-self: flex-end; max-width: 82%; padding: 11px 16px; border-radius: 18px 18px 5px 18px;
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+  font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; animation: ct-rise .24s ease both;
+}
+.ct-bubble p { margin: 0; white-space: pre-wrap; }
+.ct-bubble.is-idk { color: var(--muted); font-style: italic; }
+.ct-meta { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 12px; color: var(--muted); }
+.ct-meta svg { width: 13px; height: 13px; }
+.att { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.att:first-child { margin-top: 0; }
+
+.ct-thinking { display: flex; gap: 6px; padding: 12px 0 4px; }
+.ct-thinking span { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: ct-dot 1.2s ease-in-out infinite; }
+.ct-thinking span:nth-child(2) { animation-delay: .15s; }
+.ct-thinking span:nth-child(3) { animation-delay: .3s; }
+@keyframes ct-dot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+
+.stage-mark { display: flex; align-items: center; gap: 12px; margin: 6px 0 0; font-size: 11.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.stage-mark::before, .stage-mark::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+
+/* ---------- upload ---------- */
+.up { margin-left: 46px; display: flex; flex-direction: column; gap: 12px; animation: ct-rise .32s ease both; }
+.drop {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 26px 18px;
+  border: 1.5px dashed var(--border-strong); border-radius: 16px; background: var(--surface); cursor: pointer;
+  transition: border-color .12s, background .12s;
+}
+.drop:hover, .drop.is-over { border-color: var(--del-text); background: rgb(var(--tint-rgb) / calc(.03 * var(--tint-k))); }
+.drop.is-over { border-style: solid; }
+.drop-ic { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--del-text); margin-bottom: 4px; }
+.drop-ic svg { width: 20px; height: 20px; }
+.drop-t { font-size: 15px; font-weight: 600; color: var(--white); }
+.drop-t u { text-decoration: none; color: var(--del-text); }
+.drop-s { font-size: 12.5px; color: var(--muted); }
+.kinds { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
+.kind { font-size: 12px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; }
+.files { display: flex; flex-direction: column; gap: 6px; }
+.file {
+  display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--border); min-width: 0;
+}
+.ct-bubble .file { background: var(--bg); padding-right: 12px; }
+.file-ic { flex: none; color: var(--del-text); }
+.file-ic svg { width: 18px; height: 18px; }
+.file-n { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-m { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tag { flex: none; font-size: 10.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); border: 1px dashed var(--border-strong); border-radius: 999px; padding: 1px 7px; }
+.file .dr-ic { width: 28px; height: 28px; }
+.file .dr-ic svg { width: 14px; height: 14px; }
+.up-err { margin: 0; padding: 8px 12px; border-radius: 10px; font-size: 13px; color: var(--danger); background: rgb(var(--danger-rgb) / .1); border: 1px solid rgb(var(--danger-rgb) / .4); }
+.up-note { margin: 0; font-size: 12.5px; color: var(--muted); }
+
+/* reading the materials */
+.read { margin-left: 46px; padding: 14px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; animation: ct-rise .32s ease both; }
+.read-row { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted-dim); transition: color .2s; }
+.read-row.on, .read-row.done { color: var(--text); }
+.read-dot { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--border-strong); display: grid; place-items: center; }
+.read-row.on .read-dot { border-color: var(--del-text); border-top-color: transparent; animation: spin .8s linear infinite; }
+.read-row.done .read-dot { border-color: var(--ok); background: var(--ok); color: var(--surface); }
+.read-dot svg { width: 11px; height: 11px; display: none; }
+.read-row.done .read-dot svg { display: block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* closing summary */
+.sum { margin-left: 46px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); animation: ct-rise .32s ease both; }
+.sum-card { padding: 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); min-width: 0; }
+.sum-card h3 { margin: 0 0 10px; font-size: 12px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.sum-card ol { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; font-size: 14px; line-height: 1.5; }
+.sum-crit { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: 14px; border-top: 1px solid var(--border); }
+.sum-crit:first-of-type { border-top: 0; padding-top: 0; }
+.sum-crit span:last-child { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+
+/* ---------- dock ---------- */
+.dock { flex: none; }
+.dock-in {
+  max-width: 792px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; padding-block: 8px 16px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.ct-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); cursor: pointer;
+  background: rgb(var(--tint-rgb) / calc(.04 * var(--tint-k))); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px;
+  transition: background .15s, border-color .15s;
+}
+.chip:hover:not(:disabled) { background: rgb(var(--tint-rgb) / calc(.09 * var(--tint-k))); border-color: var(--border-strong); }
+.chip:disabled { opacity: .45; cursor: default; }
+.chip.demo { border-style: dashed; color: var(--muted); }
+.ct-chat {
+  display: flex; align-items: flex-end; gap: 8px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; padding: 8px 8px 8px 16px; box-shadow: 0 2px 10px var(--shadow-soft); transition: border-color .12s;
+}
+.ct-chat:focus-within { border-color: var(--del-text); }
+.ct-chat-input {
+  flex: 1; min-width: 0; font: 16px/1.5 var(--ui-font); color: var(--text); background: transparent;
+  border: 0; outline: none; resize: none; padding: 5px 0; max-height: 200px;
+}
+.ct-chat-input::placeholder { color: var(--muted-dim); }
+.ct-chat-input:disabled { opacity: .6; }
+.ct-mic, .ct-send { flex: none; width: 36px; height: 36px; border-radius: 10px; border: 0; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.ct-mic { background: none; color: var(--muted); }
+.ct-mic:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+.ct-mic svg { width: 19px; height: 19px; }
+.ct-send { background: var(--del); color: var(--on-del); transition: filter .12s, opacity .12s; }
+.ct-send:hover:not(:disabled) { filter: brightness(1.1); }
+.ct-send:disabled, .ct-mic:disabled { opacity: .35; cursor: default; }
+.ct-send-glyph { width: 9px; height: 9px; border-left: 2px solid currentColor; border-top: 2px solid currentColor; transform: translateY(2px) rotate(45deg); }
+.dock-note { margin: 0; text-align: center; font-size: 12px; color: var(--muted); }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 22px;
+  border-radius: 999px; border: 1px solid transparent; font-weight: 600; font-size: 15px; cursor: pointer;
+  background: var(--white); color: var(--bg); transition: transform .12s, opacity .12s, border-color .12s;
+}
+.btn:hover:not(:disabled) { transform: translateY(-1px); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.ghost { background: none; color: var(--text); border-color: var(--border-strong); font-weight: 500; }
+.btn.ghost:hover:not(:disabled) { border-color: var(--text); }
+.btn.sm { min-height: 34px; padding: 0 14px; font-size: 13.5px; }
+.btn.warn { background: var(--danger); color: var(--surface); }
+.start-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.start-row .btn:first-child { flex: 1 1 200px; }
+
+/* ---------- interview map (side rail) ---------- */
+.side {
+  flex: none; width: 320px; min-height: 0; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--border);
+  padding: 20px 18px 24px; padding-right: max(18px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 24px;
+}
+.side-head { display: none; align-items: center; justify-content: space-between; }
+.side-head b { font-size: 15px; color: var(--white); }
+.side h2 { margin: 0 0 12px; font-size: 11.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.step { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; position: relative; padding-bottom: 16px; }
+.step:last-child { padding-bottom: 0; }
+.step::before { content: ""; position: absolute; left: 10px; top: 22px; bottom: 0; width: 2px; background: var(--border); }
+.step:last-child::before { display: none; }
+.step.done::before { background: linear-gradient(var(--xp-from), var(--xp-to)); }
+.step-dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--panel); display: grid; place-items: center; color: var(--on-orb); position: relative; z-index: 1; }
+.step-dot svg { width: 12px; height: 12px; display: none; }
+.step.done .step-dot { border: 0; background: linear-gradient(145deg, var(--xp-from), var(--xp-to)); }
+.step.done .step-dot svg { display: block; }
+.step.cur .step-dot { border-color: var(--xp-to); box-shadow: 0 0 0 4px rgb(var(--xp-glow-rgb) / .18); }
+.step.cur .step-dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--xp-to); }
+.step-t { font-size: 14px; font-weight: 600; color: var(--muted); line-height: 22px; }
+.step.cur .step-t, .step.done .step-t { color: var(--white); }
+.step-d { font-size: 12.5px; color: var(--muted); }
+.step-n { float: right; font-weight: 400; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.crit { padding: 10px 0; border-top: 1px solid var(--border); }
+.crit:first-of-type { border-top: 0; padding-top: 0; }
+.crit-t { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13.5px; font-weight: 600; color: var(--text); }
+.crit-d { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+.pips { flex: none; display: flex; gap: 4px; }
+.pips i { width: 7px; height: 7px; border-radius: 50%; background: var(--border-strong); }
+.pips i.on { background: var(--xp-to); }
+.side-p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.55; }
+.side .file { padding: 7px 10px; background: var(--bg); }
+.scrim { display: none; }
+#mapBtn { display: none; }
+
+@media (max-width: 979px) {
+  #mapBtn { display: grid; }
+  .side {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 40; width: min(340px, 100%); border-left: 1px solid var(--border);
+    padding-top: calc(14px + env(safe-area-inset-top, 0px)); padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(100%); visibility: hidden; transition: transform .2s ease, visibility 0s linear .2s;
+  }
+  .app[data-map="1"] .side { transform: none; visibility: visible; transition: transform .2s ease; }
+  .side-head { display: flex; }
+  .app[data-map="1"] .scrim { display: block; position: fixed; inset: 0; z-index: 30; background: var(--scrim); border: 0; padding: 0; cursor: default; }
+}
+@media (max-width: 560px) {
+  .brand-t small, .mock { display: none; }
+  .ct-tutor { grid-template-columns: 28px minmax(0, 1fr); gap: 10px; }
+  .ct-face .del { width: 28px; height: 28px; }
+  .ct-prose { font-size: 17.5px; }
+  .up, .read, .sum { margin-left: 0; }
+  .ct-bubble { max-width: 90%; }
+  .thread-in { padding-block: 20px 12px; }
+}
+
+/* ---------- voice (voice.css .vm, with the Audio only work: mic closed until pressed, live ring, the state in words) ---------- */
+.vm {
+  --lvl: 0; position: fixed; inset: 0; z-index: 100; background: var(--bg);
+  display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: clamp(14px, 3vh, 26px);
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  padding: calc(20px + env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
+}
+.vm > * { flex: none; }
+.vm-k { color: var(--xp-to); font-size: 13px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; text-align: center; }
+.vm-q { margin: 0; max-width: min(640px, 100%); max-height: 30vh; overflow-y: auto; text-align: center; color: var(--text); font: 400 clamp(18px, min(4.8vw, 3vh), 26px)/1.4 var(--prose-font); text-wrap: balance; }
+.vm-orb {
+  aspect-ratio: 1; width: clamp(120px, min(40vw, 26vh), 220px); border: 0; border-radius: 50%; padding: 0; cursor: pointer; display: grid; place-items: center;
+  background: radial-gradient(circle at 34% 28%, rgb(255 255 255 / .5), transparent 52%), linear-gradient(145deg, var(--xp-from), var(--xp-to));
+  box-shadow: 0 0 calc(24px + 70px * var(--lvl)) rgb(var(--xp-glow-rgb) / calc(.22 + .5 * var(--lvl)));
+  transform: scale(calc(.9 + .22 * var(--lvl))); transition: filter .3s ease, box-shadow .08s linear; margin: 10px 0;
+}
+.vm-orb:focus-visible { outline: 3px solid var(--xp-to); outline-offset: 10px; }
+.vm[data-live="1"] .vm-orb { outline: 3px solid rgb(var(--xp-glow-rgb) / .55); outline-offset: 6px; }
+.vm[data-state="listening"] .vm-orb { background: radial-gradient(circle at 40% 32%, #ffffff, rgb(var(--xp-glow-rgb) / .55) 70%), var(--xp-to); }
+.vm[data-state="ready"] .vm-orb { filter: saturate(.8) brightness(.92); }
+.vm[data-state="thinking"] .vm-orb { animation: vm-breathe 1.8s ease-in-out infinite; filter: saturate(.55) brightness(.85); }
+.vm[data-state="paused"] .vm-orb, .vm[data-state="done"] .vm-orb { filter: grayscale(.85) brightness(.7); }
+@keyframes vm-breathe { 0%, 100% { transform: scale(.86); } 50% { transform: scale(.95); } }
+.vm-icon { display: none; width: 34%; height: 34%; color: var(--on-orb); }
+.vm-icon svg { width: 100%; height: 100%; }
+.vm:is([data-state="speaking"], [data-state="ready"]) .vm-icon-talk { display: block; }
+.vm:is([data-state="paused"], [data-state="done"]) .vm-icon-play { display: block; }
+.vm-sr { margin: 0; min-height: 2.9em; max-width: 34ch; text-align: center; color: var(--text); font-size: clamp(15px, 4vw, 18px); font-weight: 600; font-variant-numeric: tabular-nums; }
+.vm-sr small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.vm-bar { display: flex; gap: 40px; margin-top: clamp(4px, 2vh, 18px); }
+.vm-btn { width: 60px; height: 60px; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.vm-btn svg { width: 24px; height: 24px; }
+.vm-btn:disabled { opacity: .35; cursor: default; }
+.vm-close { background: rgb(var(--danger-rgb) / .16); border-color: rgb(var(--danger-rgb) / .4); }
+.vm-btn:focus-visible { outline: 2px solid var(--xp-to); outline-offset: 3px; }
+@media (max-height: 520px) {
+  .vm { justify-content: flex-start; }
+  .vm-orb { width: 96px; margin: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ct-msg, .ct-bubble, .up, .read, .sum, .ct-thinking span { animation: none; }
+  .read-row.on .read-dot { animation: none; border-top-color: var(--del-text); }
+  .vm-orb { transform: none; transition: none; }
+  .vm[data-state="thinking"] .vm-orb { animation: none; }
+  .seam i, .side, .btn { transition: none; }
+}
+</style>
+
+<div class="app" id="app" data-phase="upload">
+  <header class="top" id="top">
+    <div class="top-in">
+      <div class="brand">
+        <span id="brandFace"></span>
+        <span class="brand-t"><b>Pre-interview with Del</b><small>Grant application · first conversation</small></span>
+      </div>
+      <span class="mock" title="The questions are scripted. No model is connected.">Mockup</span>
+      <span class="clock" id="clock" aria-label="Time in interview">0:00</span>
+      <button type="button" class="dr-ic" id="mapBtn" aria-label="Open the interview map" aria-expanded="false"></button>
+      <button type="button" class="dr-ic" id="restartBtn" aria-label="Start over" aria-expanded="false"></button>
+    </div>
+    <div class="seam" role="progressbar" aria-label="Interview progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="seam"><i></i></div>
+    <div class="pop" id="restartPop" role="dialog" aria-label="Start over" hidden>
+      <p>Start over? Your files and answers on this screen will be cleared.</p>
+      <div class="pop-row">
+        <button type="button" class="btn ghost sm" id="restartNo">Keep going</button>
+        <button type="button" class="btn warn sm" id="restartYes">Start over</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="main">
+    <section class="col" id="col" aria-label="Conversation">
+      <div class="thread" id="thread"><div class="thread-in" id="msgs" aria-live="polite"></div></div>
+      <div class="dock"><div class="dock-in" id="dock"></div></div>
+    </section>
+    <button type="button" class="scrim" id="scrim" aria-label="Close the interview map" tabindex="-1"></button>
+    <aside class="side" id="side" aria-label="Interview map"></aside>
+  </div>
+
+  <div class="vm" id="vm" data-state="ready" role="dialog" aria-modal="true" aria-label="Voice interview" hidden>
+    <div class="vm-k" id="vmK"></div>
+    <p class="vm-q" id="vmQ"></p>
+    <button type="button" class="vm-orb" id="vmOrb" aria-label="Press the mic to answer">
+      <span class="vm-icon vm-icon-talk" id="vmTalk"></span><span class="vm-icon vm-icon-play" id="vmPlay"></span>
+    </button>
+    <p class="vm-sr" id="vmSr" aria-live="polite"></p>
+    <div class="vm-bar">
+      <button type="button" class="vm-btn vm-pause" id="vmPause" aria-label="Pause"></button>
+      <button type="button" class="vm-btn vm-close" id="vmClose" aria-label="Close voice and go back to typing"></button>
+    </div>
+  </div>
+  <input type="file" id="pick" multiple hidden accept=".pdf,.doc,.docx,.txt,.md,.rtf">
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------------- small helpers ---------------- */
+  const $ = (id) => document.getElementById(id);
+  function el(tag, cls, ...kids) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    for (const k of kids) if (k !== null && k !== undefined && k !== false) n.append(k);
+    return n;
+  }
+  const S24 = (d, extra) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${extra || ""}>${d}</svg>`;
+  const ICON = {   // fixed markup only; nothing a visitor typed ever goes through innerHTML
+    mic: S24('<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+    close: S24('<path d="M6 6l12 12M18 6 6 18"/>'),
+    pause: S24('<rect x="6.5" y="5" width="3.5" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="3.5" height="14" rx="1" fill="currentColor"/>'),
+    play: S24('<path d="M8 5.5v13l11-6.5z" fill="currentColor"/>'),
+    upload: S24('<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>'),
+    file: S24('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>'),
+    map: S24('<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="3"/>'),
+    restart: S24('<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4v5h5"/>'),
+    check: S24('<path d="M5 12.5 9.5 17 19 7.5"/>', ' stroke-width="3"'),
+  };
+  // Del = the Delta Drills triangle with a face (del-rail.js)
+  const DEL = `<svg class="del" viewBox="0 0 32 32" aria-hidden="true">
+    <g fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8.6 18.6 4.2 15.6 4 13.2"/><path d="M23.4 18.6l4.6 3"/><path d="M12.8 25.6v3.6M19.2 25.6v3.6"/></g>
+    <path d="M16 5.4 26.6 25H5.4z" fill="#6d5dfc" stroke="#6d5dfc" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M15.2 8.4 7.4 23.2" stroke="#9d91ff" stroke-width="1.3" stroke-linecap="round" opacity=".9"/>
+    <rect x="12.6" y="15.8" width="1.9" height="3.4" rx=".95" fill="#fff"/><rect x="17.5" y="15.8" width="1.9" height="3.4" rx=".95" fill="#fff"/>
+    <path d="M14.6 21.6q1.4.9 2.8 0" fill="none" stroke="#1b1640" stroke-width="1" stroke-linecap="round"/></svg>`;
+  function icon(name, cls) { const s = el("span", cls || ""); s.innerHTML = ICON[name]; return s; }
+  function face() { const s = el("span", "ct-face"); s.innerHTML = DEL; return s; }
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  function fmtSize(b) {
+    if (b < 1024) return `${b} B`;
+    if (b < 1048576) return `${Math.round(b / 1024)} KB`;
+    return `${(b / 1048576).toFixed(1)} MB`;
+  }
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const coarse = window.matchMedia("(pointer: coarse)");
+
+  /* ---------------- the interview (scripted: no model is connected) ---------------- */
+  const STAGES = [
+    { t: "Warm-up", d: "How you got here" },
+    { t: "Your project", d: "What you want to find out" },
+    { t: "How you think", d: "Decisions and failure cases" },
+    { t: "What reviewers ask", d: "Questions a panel would raise" },
+    { t: "Wrap-up", d: "Anything I missed" },
+  ];
+  const CRIT = {
+    clarity: { t: "Clarity of communication", d: "Can you say what the project is, plainly." },
+    rigor: { t: "Rigor of analysis", d: "Do the choices hold up when pushed." },
+    impact: { t: "Likelihood to advance AI safety", d: "Does it change what someone can do." },
+  };
+  const CRIT_KEYS = ["clarity", "rigor", "impact"];
+  // q / qNoFile: paragraphs; "{file}" is replaced by the first uploaded file's name.
+  const Q = [
+    { stage: 0, crit: null,
+      q: ["Before we get to the proposal: what pulled you toward this problem in the first place? No need to polish it. Just talk."],
+      why: ["Background, not scored.", "Reviewers read motivation as a sign of whether you will stay with the work when it gets hard. Wording does not matter here."],
+      sample: "I spent last year running capability evals at a small lab. A few times a model scored worse when the prompt made it obvious it was a test, and nobody could tell me how often that happens. That gap is what I want to work on." },
+    { stage: 1, crit: "clarity",
+      q: ["I've read {file}. Without looking at it, in your own words: what is the one thing you are trying to find out?"],
+      qNoFile: ["You have nothing written yet, so let's start from the idea itself. What is the one thing you are trying to find out?"],
+      why: [CRIT.clarity.t + ".", "A reviewer wants to hear the question stated plainly, without the document in front of you."],
+      sample: "Whether cheap black-box checks can catch a model that is underperforming on purpose during a capability eval, without needing access to its weights." },
+    { stage: 1, crit: "impact",
+      q: ["Suppose it works exactly as you hope. What is different a year from now, and for whom?"],
+      why: [CRIT.impact.t + ".", "Reviewers look for a named group of people who can do something they could not do before."],
+      sample: "Evaluation teams and outside auditors would have a first-pass check that runs on any API model. A flag from it tells them where to spend the expensive white-box effort." },
+    { stage: 2, crit: "rigor",
+      q: ["Walk me through one decision in the plan that you went back and forth on. What were the options, and what tipped it?"],
+      why: [CRIT.rigor.t + ".", "The reasoning behind a choice says more than the choice. This is the part a generated write-up tends to skip."],
+      sample: "I went back and forth on whether to fine-tune models to sandbag or only prompt them to. Fine-tuned ones are more realistic but would use most of the compute budget. I chose prompted sandbagging on three models first, with one fine-tuned model as a check, because a method that fails on the easy case is not worth the bigger spend." },
+    { stage: 2, crit: "rigor",
+      q: ["What result would tell you that you are wrong? Be specific about what you would see."],
+      why: [CRIT.rigor.t + ".", "A project with a clear failure condition is one a reviewer can trust the results of."],
+      sample: "If paraphrasing the questions changes an honest model's score as much as it changes a sandbagging model's, the checks cannot tell them apart. I would see overlapping score distributions and an AUROC near 0.5." },
+    { stage: 2, crit: "rigor",
+      q: ["Pick the edge case that worries you most. How does the plan handle it today?"],
+      why: [CRIT.rigor.t + ".", "Naming a weak spot yourself counts for you. Reviewers assume every plan has one."],
+      sample: "A model that sandbags consistently, so the answer stays wrong under every paraphrase. Consistency checks miss that. Today the plan only covers it with the difficulty-ordering check, and I am not confident that is enough." },
+    { stage: 3, crit: "impact",
+      q: ["A reviewer will ask who else is working on this, and what your angle adds. What do you say?"],
+      why: [CRIT.impact.t + ".", "Funding goes further on work that would not happen otherwise, so panels ask about overlap directly."],
+      sample: "There is published work on password-locked models and on noise injection with weight access. As far as I know, nobody has compared the black-box checks side by side on the same models, which is what an auditor without weights needs." },
+    { stage: 3, crit: "clarity",
+      q: ["If you got half the budget and half the time, which piece would you keep?"],
+      why: [CRIT.clarity.t + ".", "Knowing the core of your own project is part of explaining it. Panels often fund a smaller version."],
+      sample: "The side-by-side comparison on prompted sandbagging. I would drop the fine-tuned model and the write-up of a new method." },
+    { stage: 4, crit: null,
+      q: ["Last one. Is there anything you expected me to ask that I didn't?"],
+      why: ["Open question, not scored.", "Whatever you add here goes to the reviewer with the rest of the transcript."],
+      sample: "You didn't ask about my time. I can give this 20 hours a week for four months, and a collaborator has agreed to review the evals." },
+  ];
+  const ACKS = ["Thanks.", "Got it.", "Okay.", "Noted.", "Understood.", "Thanks, I have that.", "Okay, moving on.", "Got it, thank you."];
+  const SAMPLE_FILES = [
+    { name: "Sample proposal - detecting sandbagging.pdf", size: 188416, sample: true },
+    { name: "Sample CV.pdf", size: 98304, sample: true },
+  ];
+  const OK_EXT = ["pdf", "doc", "docx", "txt", "md", "rtf"];
+  const MAX_FILES = 5, MAX_BYTES = 20 * 1048576;
+
+  /* ---------------- state ---------------- */
+  const S = { phase: "upload", files: [], err: "", i: -1, probe: false, probed: false, busy: false, answers: [], crit: {}, t0: 0, elapsed: 0, lastStage: -1 };
+  const V = { open: false, state: "ready", live: false, started: 0 };
+  let run = 0;                          // bumped on restart: a timer from an earlier sitting does nothing
+  const timers = new Set();
+  function later(ms, fn) {
+    const mine = run;
+    const id = setTimeout(() => { timers.delete(id); if (mine === run) fn(); }, ms);
+    timers.add(id);
+    return id;
+  }
+  function cancel(id) { if (id) { clearTimeout(id); timers.delete(id); } }
+  let clockTick = 0, vmTick = 0, vmSpeakT = 0, vmLabelT = 0, raf = 0;
+
+  const app = $("app"), msgs = $("msgs"), thread = $("thread"), dock = $("dock"), side = $("side"), vm = $("vm"), pick = $("pick");
+
+  const narrow = window.matchMedia("(max-width: 979px)");
+  // What sits behind an open overlay (the voice layer, or the map as a phone sheet) takes no focus.
+  function syncInert() {
+    const sheet = app.dataset.map === "1" && narrow.matches;
+    $("top").inert = V.open || sheet;
+    $("col").inert = V.open || sheet;
+    side.inert = V.open;
+  }
+  function toBottom() { requestAnimationFrame(() => { thread.scrollTop = thread.scrollHeight; }); }
+
+  /* ---------------- thread builders ---------------- */
+  function proseParas(paras, target) {
+    const first = S.files[0];
+    for (const p of paras) {
+      const node = el("p", "");
+      const parts = String(p).split("{file}");
+      parts.forEach((part, k) => {
+        if (k > 0) node.append(el("span", "fname", first ? first.name : "your notes"));
+        node.append(part);
+      });
+      target.append(node);
+    }
+  }
+  function delMsg(paras, opts) {
+    opts = opts || {};
+    const prose = el("div", "ct-prose");
+    if (opts.ack) prose.append(el("p", "ack", opts.ack));
+    proseParas(paras, prose);
+    const body = el("div", "", prose);
+    if (opts.why) {
+      const d = el("details", "why");
+      d.append(el("summary", "", "Why I'm asking"));
+      d.append(el("p", "", el("b", "", opts.why[0]), " " + opts.why[1]));
+      body.append(d);
+    }
+    const m = el("div", "ct-msg ct-tutor", face(), body);
+    msgs.append(m);
+    toBottom();
+    return m;
+  }
+  function thinking() {
+    const dots = el("div", "ct-thinking", el("span"), el("span"), el("span"));
+    dots.setAttribute("role", "status");
+    dots.setAttribute("aria-label", "Del is thinking");
+    const m = el("div", "ct-msg ct-tutor", face(), dots);
+    msgs.append(m);
+    toBottom();
+    return m;
+  }
+  function fileRow(f, removable) {
+    const row = el("div", "file", icon("file", "file-ic"), el("span", "file-n", f.name));
+    row.title = f.name;
+    if (f.sample) row.append(el("span", "tag", "Sample"));
+    row.append(el("span", "file-m", f.words ? `${f.words.toLocaleString()} words` : fmtSize(f.size)));
+    if (removable) {
+      const x = el("button", "dr-ic", icon("close"));
+      x.type = "button";
+      x.setAttribute("aria-label", `Remove ${f.name}`);
+      x.addEventListener("click", () => { S.files = S.files.filter((g) => g !== f); S.err = ""; paintUpload(); renderSide(); });
+      row.append(x);
+    }
+    return row;
+  }
+  function learnerMsg(text, meta) {
+    meta = meta || {};
+    const b = el("div", "ct-bubble ct-learner" + (meta.skip ? " is-idk" : ""));
+    if (meta.spoken) b.append(el("div", "ct-meta", icon("mic"), `Spoken, ${mmss(meta.secs || 0)} · sample transcript`));
+    if (text) b.append(el("p", "", text));
+    if (meta.files && meta.files.length) {
+      const att = el("div", "att");
+      meta.files.forEach((f) => att.append(fileRow(f, false)));
+      b.append(att);
+    }
+    msgs.append(b);
+    toBottom();
+    return b;
+  }
+  function stageMark(i) { msgs.append(el("div", "stage-mark", STAGES[i].t)); }
+
+  /* ---------------- upload ---------------- */
+  let upCard = null;
+  function addFiles(list) {
+    S.err = "";
+    const skipped = [];
+    for (const f of Array.from(list || [])) {
+      const ext = (f.name.split(".").pop() || "").toLowerCase();
+      if (!f.name.includes(".") || !OK_EXT.includes(ext)) { skipped.push(`${f.name} is not a PDF, Word, Markdown or text file.`); continue; }
+      if (f.size > MAX_BYTES) { skipped.push(`${f.name} is over 20 MB. Upload a smaller copy.`); continue; }
+      if (S.files.some((g) => g.name === f.name && g.size === f.size)) continue;
+      if (S.files.length >= MAX_FILES) { skipped.push(`Only ${MAX_FILES} files fit. Remove one to add ${f.name}.`); continue; }
+      const rec = { name: f.name, size: f.size, words: 0, sample: false };
+      S.files.push(rec);
+      if (ext === "txt" || ext === "md") countWords(f, rec);
+    }
+    if (skipped.length) S.err = skipped.slice(0, 2).join(" ") + (skipped.length > 2 ? ` And ${skipped.length - 2} more.` : "");
+    paintUpload();
+    renderSide();
+  }
+  function countWords(file, rec) {
+    try {
+      const fr = new FileReader();
+      const mine = run;
+      fr.onload = () => {
+        if (mine !== run) return;
+        rec.words = String(fr.result || "").split(/\s+/).filter(Boolean).length;
+        if (S.phase === "upload") paintUpload();
+        renderSide();
+      };
+      fr.readAsText(file);
+    } catch (e) { /* the size is shown instead */ }
+  }
+  function paintUpload() {
+    if (!upCard) return;
+    const list = upCard.querySelector(".files");
+    list.replaceChildren(...S.files.map((f) => fileRow(f, true)));
+    list.hidden = S.files.length === 0;
+    const err = upCard.querySelector(".up-err");
+    err.textContent = S.err;
+    err.hidden = !S.err;
+    const go = $("goBtn");
+    if (go) go.textContent = S.files.length ? `Start the interview with ${plural(S.files.length, "file")}` : "Start the interview";
+    const none = $("noneBtn");
+    if (none) none.hidden = S.files.length > 0;
+    const samp = $("sampleBtn");
+    if (samp) samp.hidden = S.files.length > 0;
+    syncRestart();
+  }
+  // Start over has nothing to clear on an empty upload screen
+  function syncRestart() { $("restartBtn").disabled = S.phase === "upload" && !S.files.length; }
+  function renderUpload() {
+    msgs.replaceChildren();
+    delMsg([
+      "Hi, I'm Del. I run the first conversation for this grant round.",
+      "It takes about 15 minutes. I'll ask about your project and how you think about it, the way a reviewer would. There are no trick questions, and you can open the reason behind each one.",
+      "Start by adding anything you have already written: a proposal draft, your CV, a project write-up. If nothing is written yet, that's fine. We will build it up as we talk.",
+    ]);
+
+    const drop = el("div", "drop",
+      icon("upload", "drop-ic"),
+      el("div", "drop-t", "Drop files here or ", el("u", "", "choose files")),
+      el("div", "drop-s", `PDF, Word, Markdown or text. Up to ${MAX_FILES} files, 20 MB each.`),
+      el("div", "kinds", el("span", "kind", "Proposal draft"), el("span", "kind", "CV or résumé"), el("span", "kind", "Project write-up"), el("span", "kind", "Past work")));
+    drop.setAttribute("role", "button");
+    drop.tabIndex = 0;
+    drop.setAttribute("aria-label", "Choose files to upload");
+    drop.addEventListener("click", () => pick.click());
+    drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick.click(); } });
+    ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("is-over"); }));
+    ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("is-over"); }));
+    drop.addEventListener("drop", (e) => { if (e.dataTransfer) addFiles(e.dataTransfer.files); });
+
+    const err = el("p", "up-err"); err.setAttribute("role", "alert"); err.hidden = true;
+    upCard = el("div", "up", drop, el("div", "files"), err,
+      el("p", "up-note", "Files stay in this browser. This mockup does not send them anywhere."));
+    msgs.append(upCard);
+
+    const go = el("button", "btn", "Start the interview"); go.type = "button"; go.id = "goBtn";
+    go.addEventListener("click", () => begin(false));
+    const none = el("button", "btn ghost", "I have nothing written yet"); none.type = "button"; none.id = "noneBtn";
+    none.addEventListener("click", () => begin(true));
+    const samp = el("button", "chip demo", "Try it with sample materials"); samp.type = "button"; samp.id = "sampleBtn";
+    samp.addEventListener("click", () => { S.files = SAMPLE_FILES.map((f) => Object.assign({ words: 0 }, f)); S.err = ""; paintUpload(); renderSide(); });
+    dock.replaceChildren(el("div", "start-row", go, none), el("div", "ct-row", samp));
+    paintUpload();
+    thread.scrollTop = 0;
+  }
+  pick.addEventListener("change", () => { addFiles(pick.files); pick.value = ""; });
+  // a file dropped anywhere else on the page must not navigate away from it
+  window.addEventListener("dragover", (e) => e.preventDefault());
+  // (the drop zone adds its own files; a drop anywhere else on the upload screen counts too)
+  window.addEventListener("drop", (e) => {
+    e.preventDefault();
+    const onZone = e.target instanceof Element && e.target.closest(".drop");
+    if (S.phase === "upload" && e.dataTransfer && !onZone) addFiles(e.dataTransfer.files);
+  });
+
+  /* ---------------- reading the materials ---------------- */
+  function begin(nothing) {
+    if (S.phase !== "upload") return;
+    if (nothing) S.files = [];
+    S.phase = "reading";
+    app.dataset.phase = "reading";
+    syncRestart();
+    if (upCard) { upCard.remove(); upCard = null; }
+    if (S.files.length) learnerMsg(S.files.length === 1 ? "Here is what I have." : "Here is what I have so far.", { files: S.files });
+    else learnerMsg("I have nothing written yet.");
+    dock.replaceChildren(el("p", "dock-note", "Del is getting ready. The first question comes next."));
+
+    const steps = [
+      S.files.length ? `Reading ${plural(S.files.length, "file")}` : "Starting from a blank page",
+      "Finding the claims you would need to defend",
+      "Lining them up with what reviewers score",
+      "Choosing where to start",
+    ];
+    const rows = steps.map((t) => el("div", "read-row", icon("check", "read-dot"), el("span", "", t)));
+    const card = el("div", "read", ...rows);
+    card.setAttribute("role", "status");
+    msgs.append(card);
+    toBottom();
+    renderSide();
+    const per = reduced.matches ? 350 : 850;
+    rows.forEach((r, k) => {
+      later(per * k, () => r.classList.add("on"));
+      later(per * (k + 1), () => { r.classList.remove("on"); r.classList.add("done"); });
+    });
+    later(per * rows.length + 250, startInterview);
+  }
+
+  /* ---------------- the interview ---------------- */
+  let input = null, sendBtn = null, micBtn = null, skipBtn = null, sampleChip = null;
+  function buildComposer() {
+    input = el("textarea", "ct-chat-input");
+    input.id = "answer"; input.rows = 1; input.placeholder = "Type your answer";
+    input.setAttribute("aria-label", "Your answer");
+    micBtn = el("button", "ct-mic", icon("mic")); micBtn.type = "button"; micBtn.id = "micBtn";
+    micBtn.setAttribute("aria-label", "Answer out loud"); micBtn.title = "Answer out loud";
+    sendBtn = el("button", "ct-send", el("span", "ct-send-glyph")); sendBtn.type = "submit"; sendBtn.id = "sendBtn";
+    sendBtn.setAttribute("aria-label", "Send answer");
+    const form = el("form", "ct-chat", input, micBtn, sendBtn);
+    form.addEventListener("submit", (e) => { e.preventDefault(); const v = input.value.trim(); if (v) submit(v, {}); });
+    input.addEventListener("input", () => { grow(); syncDock(); });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); const v = input.value.trim(); if (v) submit(v, {}); }
+    });
+    micBtn.addEventListener("click", openVoice);
+    sampleChip = el("button", "chip demo", "Use a sample answer"); sampleChip.type = "button"; sampleChip.id = "sampleAns";
+    sampleChip.addEventListener("click", () => { if (S.busy || S.i < 0) return; input.value = Q[S.i].sample; grow(); syncDock(); input.focus(); });
+    skipBtn = el("button", "chip", "Skip this one"); skipBtn.type = "button"; skipBtn.id = "skipBtn";
+    skipBtn.addEventListener("click", () => submit("Skip this one", { skip: true }));
+    dock.replaceChildren(el("div", "ct-row", sampleChip, skipBtn), form,
+      el("p", "dock-note", "Enter sends. Shift + Enter starts a new line."));
+    syncDock();
+  }
+  function grow() { if (!input) return; input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 200) + "px"; }
+  function syncDock() {
+    if (!input) return;
+    const off = S.busy || S.phase !== "interview";
+    input.disabled = off; micBtn.disabled = off; skipBtn.disabled = off; sampleChip.disabled = off;
+    sendBtn.disabled = off || !input.value.trim();
+  }
+  function setBusy(b) { S.busy = b; syncDock(); vmSync(); }
+
+  function startInterview() {
+    S.phase = "interview";
+    app.dataset.phase = "interview";
+    S.t0 = Date.now();
+    clearInterval(clockTick);
+    clockTick = setInterval(paintClock, 1000);
+    buildComposer();
+    ask(0, "");
+  }
+  function paintClock() {
+    if (S.phase === "interview") S.elapsed = Math.floor((Date.now() - S.t0) / 1000);
+    $("clock").textContent = mmss(S.elapsed);
+  }
+  function paintSeam() {
+    const p = S.phase === "done" ? 100 : S.i < 0 ? 0 : Math.round((S.i / Q.length) * 100);
+    const seam = $("seam");
+    seam.firstElementChild.style.setProperty("--p", p + "%");
+    seam.setAttribute("aria-valuenow", String(p));
+  }
+  // Del answers after a short wait; the dots are the only thing that changes meanwhile.
+  function say(build) {
+    setBusy(true);
+    const dots = thinking();
+    later(reduced.matches ? 500 : 1100, () => {
+      dots.remove();
+      build();
+      setBusy(false);
+      if (input && !coarse.matches && !V.open && !$("col").inert && $("restartPop").hidden) input.focus();
+    });
+  }
+  function ask(i, ack) {
+    S.i = i; S.probe = false; S.probed = false;
+    const q = Q[i];
+    paintSeam();
+    renderSide();
+    say(() => {
+      if (q.stage !== S.lastStage) { stageMark(q.stage); S.lastStage = q.stage; }
+      delMsg(qParas(i), { ack: ack, why: q.why });
+    });
+  }
+  function qParas(i) { const q = Q[i]; return (!S.files.length && q.qNoFile) ? q.qNoFile : q.q; }
+  function currentText() {
+    if (S.i < 0) return "";
+    if (S.probe) return "Could you say a little more? One concrete example is enough.";
+    return qParas(S.i).join(" ").replace("{file}", S.files[0] ? S.files[0].name : "your notes");
+  }
+  function submit(text, meta) {
+    if (S.phase !== "interview" || S.busy || S.i < 0) return;
+    const q = Q[S.i];
+    learnerMsg(text, meta);
+    S.answers.push({ i: S.i, text: text, skip: !!meta.skip, spoken: !!meta.spoken });
+    if (input) { input.value = ""; grow(); }
+    const words = text.trim().split(/\s+/).filter(Boolean).length;
+    if (!meta.skip && !meta.spoken && !S.probed && words < 8) {
+      S.probed = true; S.probe = true;
+      say(() => delMsg(["Could you say a little more? One concrete example is enough."]));
+      return;
+    }
+    if (!meta.skip && q.crit) S.crit[q.crit] = (S.crit[q.crit] || 0) + 1;
+    const ack = meta.skip ? "No problem. We can come back to it." : ACKS[S.i % ACKS.length];
+    if (S.i + 1 < Q.length) ask(S.i + 1, ack);
+    else finish();
+  }
+  function finish() {
+    S.i = Q.length;
+    setBusy(true);
+    renderSide();
+    const dots = thinking();
+    later(reduced.matches ? 500 : 1100, () => {
+      dots.remove();
+      S.phase = "done";
+      app.dataset.phase = "done";
+      S.elapsed = Math.floor((Date.now() - S.t0) / 1000);
+      clearInterval(clockTick);
+      paintClock(); paintSeam();
+      const answered = new Set(S.answers.filter((a) => !a.skip).map((a) => a.i)).size;
+      delMsg([
+        "That's everything I needed. Thank you for talking it through.",
+        `You answered ${answered} of ${Q.length} questions in ${mmss(S.elapsed)}. Nothing was scored during the conversation. A reviewer reads the transcript next.`,
+      ]);
+      const next = el("div", "sum-card", el("h3", "", "What happens next"),
+        el("ol", "",
+          el("li", "", "A reviewer reads this transcript next to your materials."),
+          el("li", "", "If you move forward, the next round is a call with a person."),
+          el("li", "", "You get the reviewer's notes either way, tied to the three criteria.")));
+      const cov = el("div", "sum-card", el("h3", "", "What you covered"));
+      CRIT_KEYS.forEach((k) => cov.append(el("div", "sum-crit", el("span", "", CRIT[k].t), el("span", "", plural(S.crit[k] || 0, "answer")))));
+      msgs.append(el("div", "sum", next, cov));
+      const again = el("button", "btn ghost", "Start over"); again.type = "button";
+      again.addEventListener("click", restart);
+      dock.replaceChildren(el("div", "start-row", again), el("p", "dock-note", "This is a mockup. Nothing was saved or sent."));
+      input = null;
+      S.busy = false;
+      renderSide();
+      vmSync();
+      toBottom();
+    });
+  }
+
+  /* ---------------- interview map ---------------- */
+  function renderSide() {
+    const head = el("div", "side-head", el("b", "", "Interview map"));
+    const x = el("button", "dr-ic", icon("close")); x.type = "button"; x.setAttribute("aria-label", "Close the interview map");
+    x.addEventListener("click", () => setMap(false));
+    head.append(x);
+
+    const curStage = S.phase === "done" ? STAGES.length : S.i >= 0 && S.i < Q.length ? Q[S.i].stage : S.i >= Q.length ? STAGES.length : -1;
+    const steps = el("ol", "steps");
+    STAGES.forEach((st, k) => {
+      const total = Q.filter((q) => q.stage === k).length;
+      const cls = k < curStage ? " done" : k === curStage ? " cur" : "";
+      const li = el("li", "step" + cls, icon("check", "step-dot"),
+        el("div", "", el("div", "step-t", st.t, el("span", "step-n", plural(total, "question"))), el("div", "step-d", st.d)));
+      if (k === curStage) li.setAttribute("aria-current", "step");
+      steps.append(li);
+    });
+    const map = el("section", "", el("h2", "", "Interview map"), steps);
+
+    const crit = el("section", "", el("h2", "", "What reviewers score"));
+    CRIT_KEYS.forEach((k) => {
+      const total = Q.filter((q) => q.crit === k).length, got = S.crit[k] || 0;
+      const pips = el("span", "pips");
+      for (let n = 0; n < total; n++) pips.append(el("i", n < got ? "on" : ""));
+      pips.setAttribute("role", "img");
+      pips.setAttribute("aria-label", `${got} of ${total} answers so far`);
+      crit.append(el("div", "crit", el("div", "crit-t", el("span", "", CRIT[k].t), pips), el("p", "crit-d", CRIT[k].d)));
+    });
+
+    const mats = el("section", "", el("h2", "", "Your materials"));
+    if (S.files.length) { const fl = el("div", "files"); S.files.forEach((f) => fl.append(fileRow(f, false))); mats.append(fl); }
+    else mats.append(el("p", "side-p", S.phase === "upload" ? "Nothing added yet. Files are optional." : "No files. Del is working from what you say."));
+
+    const after = el("section", "", el("h2", "", "After this"),
+      el("p", "side-p", "A reviewer reads the transcript with your materials. If you move forward, the next round is a call with a person."));
+    const hadFocus = side.contains(document.activeElement);
+    side.replaceChildren(head, map, crit, mats, after);
+    if (hadFocus) x.focus({ preventScroll: true });
+  }
+  function setMap(on) {
+    const was = app.dataset.map === "1";
+    if (on) app.dataset.map = "1"; else delete app.dataset.map;
+    $("mapBtn").setAttribute("aria-expanded", on ? "true" : "false");
+    syncInert();
+    if (on && !was) { const x = side.querySelector(".side-head .dr-ic"); if (x) x.focus({ preventScroll: true }); }
+    else if (!on && was && narrow.matches) $("mapBtn").focus({ preventScroll: true });
+  }
+  narrow.addEventListener("change", () => { if (!narrow.matches && app.dataset.map === "1") setMap(false); else syncInert(); });
+  $("mapBtn").addEventListener("click", () => setMap(app.dataset.map !== "1"));
+  $("scrim").addEventListener("click", () => setMap(false));
+
+  /* ---------------- voice (mic closed until pressed; one press makes the sitting live) ---------------- */
+  const VM_LABEL = {
+    speaking: ["Del is asking", "Press the mic to answer, or to cut in."],
+    ready: ["Press the mic to answer", "The mic stays closed until you press it."],
+    listening: ["Listening… tap when you're done", ""],
+    thinking: ["", ""],
+    paused: ["Paused", "Tap to go on."],
+    done: ["That's the last question", "Tap to go back to the conversation."],
+  };
+  function vmLabel(a, b) { $("vmSr").replaceChildren(a || " ", b ? el("small", "", b) : ""); }
+  function vmSet(s) {
+    V.state = s;
+    vm.dataset.state = s;
+    cancel(vmLabelT); vmLabelT = 0;
+    clearInterval(vmTick); vmTick = 0;
+    const L = VM_LABEL[s];
+    if (s === "thinking") { vmLabel("", ""); vmLabelT = later(300, () => { if (V.state === "thinking") vmLabel("One moment…", ""); }); }
+    else vmLabel(L[0], L[1]);
+    $("vmOrb").setAttribute("aria-label", s === "listening" ? "Stop and send your answer" : s === "paused" ? "Go on" : s === "done" ? "Back to the conversation" : s === "thinking" ? "Del is thinking" : "Answer out loud");
+    $("vmOrb").disabled = s === "thinking";
+    $("vmPause").disabled = s === "thinking" || s === "paused" || s === "done";
+    level();
+  }
+  function vmText() {
+    const done = S.phase === "done";
+    $("vmK").textContent = done ? "Interview complete" : S.i >= 0 && S.i < Q.length ? `Question ${S.i + 1} of ${Q.length} · ${STAGES[Q[S.i].stage].t}` : "";
+    $("vmQ").textContent = done ? "That's everything I needed. Thank you for talking it through." : currentText();
+  }
+  function vmSync() {
+    if (!V.open) return;
+    cancel(vmSpeakT); vmSpeakT = 0;
+    if (S.phase === "done") { vmText(); vmSet("done"); return; }
+    if (S.busy) { vmSet("thinking"); return; }
+    vmText();
+    vmSpeak();
+  }
+  function vmSpeak() {
+    vmSet("speaking");
+    const ms = Math.min(5200, 1400 + currentText().length * 28);
+    vmSpeakT = later(reduced.matches ? 1200 : ms, () => {
+      if (!V.open || V.state !== "speaking") return;
+      if (V.live) vmListen(); else vmSet("ready");
+    });
+  }
+  function vmListen() {
+    cancel(vmSpeakT); vmSpeakT = 0;
+    V.live = true;
+    vm.dataset.live = "1";
+    vmSet("listening");
+    V.started = Date.now();
+    const LIMIT = 120;
+    const paint = () => {
+      const s = Math.floor((Date.now() - V.started) / 1000);
+      vmLabel("Listening… tap when you're done", `${mmss(s)} · ${mmss(Math.max(0, LIMIT - s))} left`);
+      if (s >= LIMIT) vmStop();
+    };
+    paint();
+    vmTick = setInterval(paint, 250);
+  }
+  function vmStop() {
+    const secs = Math.max(1, Math.round((Date.now() - V.started) / 1000));
+    clearInterval(vmTick); vmTick = 0;
+    if (S.phase !== "interview" || S.busy || S.i < 0) { vmSync(); return; }
+    // No microphone in this mockup: the sample answer stands in for the transcript.
+    submit(Q[S.i].sample, { spoken: true, secs: secs });
+  }
+  function openVoice() {
+    if (S.phase !== "interview" || S.busy) return;
+    V.open = true; V.live = false;
+    delete vm.dataset.live;
+    vm.hidden = false;
+    syncInert();
+    vmSync();
+    $("vmOrb").focus({ preventScroll: true });
+  }
+  function closeVoice() {
+    V.open = false; V.live = false;
+    cancel(vmSpeakT); vmSpeakT = 0; cancel(vmLabelT); vmLabelT = 0;
+    clearInterval(vmTick); vmTick = 0;
+    cancelAnimationFrame(raf); raf = 0;
+    vm.hidden = true;
+    delete vm.dataset.live;
+    syncInert();
+    if (micBtn && !micBtn.disabled) micBtn.focus({ preventScroll: true });
+    toBottom();
+  }
+  $("vmOrb").addEventListener("click", () => {
+    if (V.state === "speaking" || V.state === "ready") vmListen();
+    else if (V.state === "listening") vmStop();
+    else if (V.state === "paused") vmSync();
+    else if (V.state === "done") closeVoice();
+  });
+  $("vmPause").addEventListener("click", () => {
+    if (V.state === "thinking" || V.state === "done" || V.state === "paused") return;
+    cancel(vmSpeakT); vmSpeakT = 0;
+    V.live = false;                      // pause ends the live conversation: the mic is pressed again to talk
+    delete vm.dataset.live;
+    vmSet("paused");
+  });
+  $("vmClose").addEventListener("click", closeVoice);
+  // the orb moves with a made-up voice level while Del "speaks" or the applicant "talks"
+  function level() {
+    cancelAnimationFrame(raf); raf = 0;
+    const moving = V.open && (V.state === "speaking" || V.state === "listening") && !reduced.matches;
+    if (!moving) { vm.style.setProperty("--lvl", V.state === "listening" ? "0.35" : "0"); return; }
+    const t0 = performance.now();
+    const step = (t) => {
+      const x = (t - t0) / 1000;
+      const v = 0.32 + 0.22 * Math.sin(x * 7.1) + 0.16 * Math.sin(x * 12.7 + 1.3) + 0.1 * Math.sin(x * 3.3);
+      vm.style.setProperty("--lvl", Math.max(0, Math.min(1, v)).toFixed(3));
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }
+
+  /* ---------------- start over ---------------- */
+  function setPop(on) { $("restartPop").hidden = !on; $("restartBtn").setAttribute("aria-expanded", on ? "true" : "false"); }
+  $("restartBtn").addEventListener("click", () => {
+    setPop($("restartPop").hidden);
+    if (!$("restartPop").hidden) $("restartNo").focus();
+  });
+  $("restartNo").addEventListener("click", () => { setPop(false); $("restartBtn").focus(); });
+  $("restartYes").addEventListener("click", restart);
+  function restart() {
+    run++;
+    timers.forEach((id) => clearTimeout(id)); timers.clear();
+    clearInterval(clockTick); clockTick = 0;
+    if (V.open) closeVoice();
+    setPop(false); setMap(false);
+    Object.assign(S, { phase: "upload", files: [], err: "", i: -1, probe: false, probed: false, busy: false, answers: [], crit: {}, t0: 0, elapsed: 0, lastStage: -1 });
+    input = null;
+    app.dataset.phase = "upload";
+    paintClock(); paintSeam();
+    renderUpload();
+    renderSide();
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (V.open) closeVoice();
+    else if (!$("restartPop").hidden) { setPop(false); $("restartBtn").focus(); }
+    else if (app.dataset.map === "1") setMap(false);
+  });
+
+  /* ---------------- boot ---------------- */
+  $("brandFace").innerHTML = DEL;
+  $("mapBtn").innerHTML = ICON.map;
+  $("restartBtn").innerHTML = ICON.restart;
+  $("vmTalk").innerHTML = ICON.mic;
+  $("vmPlay").innerHTML = ICON.play;
+  $("vmPause").innerHTML = ICON.pause;
+  $("vmClose").innerHTML = ICON.close;
+  renderUpload();
+  renderSide();
+  paintSeam();
+})();
+</script>
+
+</body></html>

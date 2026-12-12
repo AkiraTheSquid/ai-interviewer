@@ -1,0 +1,94 @@
+Call transcript — Friday, December 11, 2026
+
+[23:11:15] Akhauriaaditi: There could be people with the exact same profile, with the same knowledge graph, possibly.
+[23:11:22] Sethbgibson: Right.
+[23:11:23] Akhauriaaditi: I think this could help distinguish between them if we have.
+[23:11:28] Sethbgibson: Right. Yeah.
+[23:11:28] Akhauriaaditi: This sort of comparison, yeah.
+[23:11:35] Sethbgibson: Um...
+[23:11:47] Sethbgibson: So yeah, there's their interests and what they want to work on, and that's what it kind of asks them, and I think that it would kind of...
+[23:11:55] Sethbgibson: Ask them, and then I'm gonna download the transcript and upload it and use that for the model.
+[23:12:03] Sethbgibson: I think that it would ask them content related to...
+[23:12:10] Sethbgibson: like what they want to do in the first place, right? I mean, of course, they would upload their resume, whatever, blah, blah, blah.
+[23:12:15] Akhauriaaditi: Yeah.
+[23:12:20] Sethbgibson: And then it would ask them about what their project is about.
+[23:12:27] Sethbgibson: And so, it would have to route them to certain subsets of the graph.
+[23:12:34] Sethbgibson: To ask different questions based upon the project proposal that they're suggesting.
+[23:12:34] Akhauriaaditi: Yeah.
+[23:12:43] Akhauriaaditi: Yes, you know.
+[23:12:43] Sethbgibson: Um, so I don't know if we're gonna be able to do the predetermined or like, sorry, the predetermined question idea that, uh, that we were talking about before.
+[23:12:55] Sethbgibson: Because whenever you, like whenever they suggest for a specific project, it might not fall into, you know, one of the
+[23:12:57] Akhauriaaditi: うん。
+[23:13:04] Sethbgibson: bajillion buckets. Um, it might, and then there could be like a whole architecture around that.
+[23:13:14] Sethbgibson: And then for the, I would wanna research this. I'm probably right now.
+[23:13:19] Sethbgibson: You can look at the mock-up and then what I'm gonna do is, I'm just gonna do Claude deep research.
+[23:13:27] Sethbgibson: Because there's no doubt a bajillion like AI, you know, interview platform things out there.
+[23:13:37] Sethbgibson: And then I would combine that with my knowledge of intelligent tutoring systems to come up with something that additionally trained, like...
+[23:13:37] Akhauriaaditi: Ja.
+[23:13:46] Sethbgibson: Not just, it's not just about evaluation, it's also about them writing out their proposal.
+[23:13:53] Sethbgibson: within that conversation. So kind of combining the two.
+[23:14:03] Sethbgibson: So yeah, so yeah, you were able to, you are able to access the...
+[23:14:10] Sethbgibson: the markup through the web app.
+[23:14:11] Akhauriaaditi: It
+[23:14:13] Akhauriaaditi: Yeah, it doesn't have anything, right? I don't see any. Oh.
+[23:14:16] Sethbgibson: It does, but I didn't know if you could access it through my cloud account.
+[23:14:23] Sethbgibson: You can check the artifacts, but I will share it with you.
+[23:14:29] Sethbgibson: Manually.
+[23:14:33] Akhauriaaditi: Currently, it looks like a blank, like...
+[23:14:37] Sethbgibson: I'll just send you, I'll just, I'll just, oh yeah, no, I didn't put anything in the repository.
+[23:14:38] Akhauriaaditi: Repository. Yeah. Yeah.
+[23:14:48] Sethbgibson: I meant that I did a Claude artifact through the Claude web app.
+[23:14:54] Akhauriaaditi: Oh, OK.
+[23:14:54] Sethbgibson: Sorry, I haven't put everything in the repository, the GitHub repository yet.
+[23:15:02] Sethbgibson: Everything. I haven't put anything in the GitHub repository.
+[23:15:02] Akhauriaaditi: Oh, yeah, I can access this.
+[23:15:07] Sethbgibson: And then you can also access the conversation for the front-end and revise the front-end for that mock-up.
+[23:15:16] Sethbgibson: And then get more mock-ups. And then within the conversation for the chat that you're in,
+[23:15:23] Sethbgibson: Like within the web app, you can talk to my computer remotely, right? Then ask it for a cloud artifact and view it from your computer.
+[23:15:32] Sethbgibson: computer within that, within that session, since you have a remote control to my computer.
+[23:15:42] Akhauriaaditi: Okay, so before the mock-up, let's get the idea straight.
+[23:15:48] Akhauriaaditi: so that we have the right front end for this. We start off with uploading our resume CV.
+[23:15:59] Akhauriaaditi: something like that, right? And then the interview starts.
+[23:16:02] Sethbgibson: Yes.
+[23:16:07] Akhauriaaditi: It reads the file, it creates questions according to your project, whatever you uploaded.
+[23:16:14] Akhauriaaditi: And then it would, according to your, I think how Delta Drills works is it will be similar that it will look into your project.
+[23:16:25] Akhauriaaditi: ask you questions related to it, and then move forward into the more conceptual aspects of it.
+[23:16:31] Akhauriaaditi: According to what the project requires as well. Yeah.
+[23:16:31] Sethbgibson: Ja.
+[23:16:35] Sethbgibson: Yeah, and all of that, all of that is on the back end.
+[23:16:40] Akhauriaaditi: Yeah, that is back end, yeah. And then, uh how does it end?
+[23:16:47] Sethbgibson: Um, I don't know, good question. Um.
+[23:16:52] Sethbgibson: I think it would just... I think it would more so be like a thing that you...
+[23:16:53] Akhauriaaditi: Would it be...
+[23:16:59] Sethbgibson: Should we allow them to pause the interview? Hmm.
+[23:17:07] Sethbgibson: Because then they can just pop. Maybe, maybe they just have a time period of...
+[23:17:07] Akhauriaaditi: No, I think it should be a one sitting thing. Yeah.
+[23:17:18] Sethbgibson: 30 minutes, like there could be a range of up to one hour or something.
+[23:17:25] Sethbgibson: Um, yeah.
+[23:17:25] Akhauriaaditi: For the interview? Yeah, yeah.
+[23:17:31] Sethbgibson: Um...
+[23:17:47] Sethbgibson: And...
+[23:17:59] Akhauriaaditi: Okay, for now, it's, I think this is, I mean, of course, it's just a mockup, so it's asking generic questions.
+[23:18:07] Sethbgibson: Yeah. Um, sorry, I guess you can tell I'm a little bit tired.
+[23:18:13] Sethbgibson: Uh, but this is really, no, no, this is really important.
+[23:18:13] Akhauriaaditi: Yeah, yeah, yeah. You can hop off, that's OK.
+[23:18:19] Akhauriaaditi: Yeah.
+[23:18:20] Sethbgibson: Um, I'm gonna get started on the deep research, uh, because like, I gotta, like, at least get something so that you can, like...
+[23:18:30] Sethbgibson: Because I have the context.
+[23:18:31] Akhauriaaditi: I think at the end, my thing is, at the end of this, we can show them the knowledge graph.
+[23:18:39] Akhauriaaditi: In comparison to the target knowledge graph, the percentage of match that they have with it.
+[23:18:43] Sethbgibson: Ja.
+[23:18:47] Akhauriaaditi: And then a list of concepts that they can follow up and learn.
+[23:18:53] Sethbgibson: Идея.
+[23:18:55] Akhauriaaditi: And then I think we have to send an evaluating like a sort of memo to the evaluator as well.
+[23:19:03] Akhauriaaditi: And that could be created separately and sent out as a as a mail or something to the evaluator. That would be another screen that could show off that could be shown.
+[23:19:16] Sethbgibson: Iya.
+[23:19:18] Akhauriaaditi: With the score along with the same results that we have. OK, OK, I have something in my head now.
+[23:19:26] Sethbgibson: I'm glad you have something in your head.
+[23:19:29] Akhauriaaditi: Ja.
+[23:19:31] Sethbgibson: Yeah. OK, OK.
+[23:19:37] Sethbgibson: I'm gonna, you work on the front end, even if, like, even if you work on, like, mock-ups.
+[23:19:45] Sethbgibson: so that you can kind of get a vision for what you just described. Like, that's okay too.
+[23:19:53] Sethbgibson: And then I'm gonna work on that research prompt deep research with discussing the backend stuff, because that's, yeah.
+[23:20:01] Sethbgibson: Good luck.
+[23:20:06] Akhauriaaditi: Same to you.

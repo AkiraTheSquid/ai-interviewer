@@ -1,0 +1,27 @@
+# ai-interviewer
+
+AI pre-interview for grant applicants (Mangrove Grantmaking 50x hackathon, Track B).
+The applicant uploads what they have, then has a conversation with "Del" that evaluates how
+they think and helps them shape the proposal. Ends with a knowledge-graph comparison for the
+applicant and a scored memo for the evaluator.
+
+Status: planning + frontend mockup. No backend yet.
+
+## What's here
+
+| path | what |
+|---|---|
+| `PLAN.md` | Product plan distilled from the 2026-12-11 calls: flow, question design, voice latency, open questions, who does what |
+| `mockup/del-pre-interview.html` | Clickable frontend mockup (upload → reading → 5-stage interview → summary, voice mode, interview map). Scripted questions, no model. Open it in a browser. |
+| `research/2026-12-11-grantmaking-strategy-report.html` | Deep-research report: where the grantmaking bottleneck is, prior art, why "AI asks, never writes", option comparison, validation plan |
+| `transcripts/2026-12-11-2216-aditi-ai-evaluation.txt` | Call: evaluation ideas, cheating, voice, Mangrove tracks, past winning applications |
+| `transcripts/2026-12-11-2311-aditi-frontend-plan.txt` | Call: the flow end to end, how it ends, results screen, evaluator memo, split of work |
+
+Live copy of the mockup (Claude artifact, shared by link):
+https://claude.ai/artifact/PnWvrukPPJkBs1Kmih4Cjo
+
+## Working on the mockup
+
+Edit `mockup/del-pre-interview.html` directly; it is one self-contained file (HTML + CSS + JS,
+only external request is Google Fonts). Colours and the Del face come from Delta Drills'
+design tokens.

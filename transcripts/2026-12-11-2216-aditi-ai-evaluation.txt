@@ -1,0 +1,236 @@
+Call transcript — Friday, December 11, 2026
+
+[22:16:18] Akhauriaaditi: This is what answer comes in. I think that would be...
+[22:16:25] Akhauriaaditi: the best evaluation to actually tell whether that's a robotic answer or...
+[22:16:31] Akhauriaaditi: Now, it's a standard answer or is that an actual human thought process? I think there could be more questions which are more thought process-based than...
+[22:16:36] Sethbgibson: Yeah.
+[22:16:44] Akhauriaaditi: And also, like, I mean, there could be thought process-based questions and also the...
+[22:16:50] Akhauriaaditi: I'm not sure what questions to be asked in these things, but like the typical questions plus the thought process behind it would really matter.
+[22:16:56] Sethbgibson: Ja.
+[22:16:59] Akhauriaaditi: I don't know how you can fake that. Yeah.
+[22:17:04] Sethbgibson: Well, I mean, another idea is to, like, that that's, that's why earlier in the conversation I was wanting to, like,
+[22:17:14] Sethbgibson: Discuss the idea of aligning the incentives for the people applying because...
+[22:17:27] Sethbgibson: Like, it doesn't only, like, evaluate you. That's not the only thing that it's doing for you.
+[22:17:34] Sethbgibson: Maybe it's also kind of calibrating its questions for you so that it can learn more about you.
+[22:17:42] Sethbgibson: And also, like what you're doing. And then like, you can kind of learn what the evaluators want.
+[22:17:51] Sethbgibson: and kind of change what your project is in the first place, even sometimes.
+[22:17:58] Sethbgibson: Because sometimes you would want to do that, rather than coming up with like some random idea.
+[22:18:06] Sethbgibson: I don't know whether that would work. I don't know whether people would be motivated by that.
+[22:18:12] Sethbgibson: That's one idea, I guess. I don't...
+[22:18:20] Akhauriaaditi: I think the problem happens when I don't know if we have to think about that.
+[22:18:26] Akhauriaaditi: But when the population is divided into a section of people who desperately want to, you know, get their applications in and get reviewed.
+[22:18:39] Akhauriaaditi: buy validators and get approved versus people who are actually, actually, like, the
+[22:18:47] Akhauriaaditi: The cream of the crop actually interested in the topic and actually want to...
+[22:18:53] Akhauriaaditi: Actually, I have expertise in this. So, and the population of the other side, the the the former is way more than the population of the latter. That is the bigger problem, I feel.
+[22:19:06] Sethbgibson: You think so?
+[22:19:08] Akhauriaaditi: Yeah, there are people who have a lot of interest, but I feel like...
+[22:19:14] Akhauriaaditi: Their actual expertise gets hidden because of...
+[22:19:21] Akhauriaaditi: A lot of this population, which I have seen, I feel...
+[22:19:26] Akhauriaaditi: Because of the way that you can...
+[22:19:34] Akhauriaaditi: Take it using LLMs and also the desperation that comes amongst people to actually get it to it.
+[22:19:44] Akhauriaaditi: It kind of misleads, yeah, it's kind of misleading. I feel like we can make it more conversationally, this...
+[22:19:45] Sethbgibson: Right.
+[22:19:54] Akhauriaaditi: The evaluation process, you're right. I think we can use audio for sure.
+[22:20:01] Akhauriaaditi: And the other thing would be maybe that...
+[22:20:07] Akhauriaaditi: I mean, the questions are not very typical, but they are more conversational. Like, the person would not know that they are being, the questions are more like, you don't know that you are being,
+[22:20:17] Akhauriaaditi: Evaluated, but this entire thing was just about how you actually think.
+[22:20:25] Sethbgibson: Yoo.
+[22:20:25] Akhauriaaditi: And then move towards the actual evaluator evaluation-related questions.
+[22:20:31] Akhauriaaditi: I think there would be metrics related to the typical questions asked, which I mean, I will look into it.
+[22:20:37] Akhauriaaditi: That would not even insinuate that the questions are really about.
+[22:20:43] Akhauriaaditi: This, but this is actually...
+[22:20:49] Akhauriaaditi: Basically, checking.
+[22:20:55] Akhauriaaditi: Your confidence level or kind of looking through multiple examples of the answers and calibrating.
+[22:21:04] Akhauriaaditi: Yeah, I think we can make it less obvious, is what I'm trying to say.
+[22:21:06] Sethbgibson: Right.
+[22:21:12] Akhauriaaditi: and more conversatory in those questions that we are even asking in audio.
+[22:21:19] Akhauriaaditi: And that would give more of the thought process and the actual expertise of the human being.
+[22:21:28] Sethbgibson: Yeah, the only concern, the only concern that I have is that if we use a voice mode...
+[22:21:28] Akhauriaaditi: which an LLM would not be able to provide. Yeah.
+[22:21:37] Sethbgibson: If it, for it to feel like a normal conversation, you have to kind of...
+[22:21:45] Sethbgibson: Respond relatively rapidly.
+[22:21:52] Sethbgibson: And, like, with an AI, if it responds faster, it's kind of dumb.
+[22:21:59] Sethbgibson: Um, and, like, the other thing is, if we wanted to...
+[22:21:59] Akhauriaaditi: Yeah.
+[22:22:05] Sethbgibson: If we want it to be more intelligent, we need to do two things. We need to build a pipeline.
+[22:22:11] Sethbgibson: That makes it maybe not necessarily intelligent in terms of a deep research context, but intelligent in terms of it at least knows the context of the evaluators and what they care about and what they're doing.
+[22:22:26] Sethbgibson: General advices and it could provide that. So, and that would, like, I imagine that there would be a delay in order to incorporate that because you're probably gonna have...
+[22:22:38] Sethbgibson: Like multiple API calls to whatever advanced AI models you're using in order to get that result.
+[22:22:48] Sethbgibson: Especially if you're gonna compare it to something like deep research, right?
+[22:22:54] Sethbgibson: Because they, I mean, they could use this tool or they could turn around and go to deep research and then.
+[22:23:04] Akhauriaaditi: Oh fuck.
+[22:23:09] Sethbgibson: Yeah.
+[22:23:20] Sethbgibson: That's not what you said. By the way, I have the transcription going, and apparently...
+[22:23:26] Akhauriaaditi: Oh, are you reading it?
+[22:23:29] Sethbgibson: Yeah, yeah, it said, apparently, it put words in your mouth. It thought that you said, oh fuck.
+[22:23:35] Sethbgibson: When you don't, I don't think you said that, did you? But, but that's what it, that's, that's what it says that you said, but you definitely did not say that.
+[22:23:37] Akhauriaaditi: No, no, no, I did not.
+[22:23:44] Akhauriaaditi: That's a good example for the audio problem.
+[22:23:47] Sethbgibson: Yeah.
+[22:23:48] Akhauriaaditi: 어...
+[22:23:50] Sethbgibson: Yeah. Yeah, I I started transcribing it because I didn't, I didn't want to lose these ideas.
+[22:23:57] Sethbgibson: I had seven minutes ago, or eight.
+[22:24:07] Akhauriaaditi: อือออ
+[22:24:08] Sethbgibson: But uh yeah, there, let me pull up, let me get back to sharing the um...
+[22:24:15] Sethbgibson: This Google Doc with you, copied, or maybe I already sent it. Yeah, check out the Google Doc that I sent you.
+[22:24:27] Sethbgibson: These are different.
+[22:24:29] Sethbgibson: You're gonna click on that and then you'll see different ideas. I copied this from Slack.
+[22:24:35] Sethbgibson: These are different ideas that were listed.
+[22:24:46] Sethbgibson: I was interested in, like, I was, for the idea that I told you, it was essentially copied this first one that's bolded.
+[22:24:54] Sethbgibson: And this one that's folded as well, these two, I was trying to combine them.
+[22:25:00] Sethbgibson: But, um, there are other options here that I have not looked at that much.
+[22:25:01] Akhauriaaditi: OK.
+[22:25:21] Akhauriaaditi: These, I mean, the one non-highlighted could be, these are more of the next steps.
+[22:25:26] Akhauriaaditi: Sort of thing, I feel.
+[22:25:27] Sethbgibson: Yeah, that's, that's track, that's the third track, track C.
+[22:25:33] Sethbgibson: So Track C is on like supporting you once you get a grant. Track A is on, like, getting, finding people.
+[22:25:33] Akhauriaaditi: Oh. OK.
+[22:25:42] Sethbgibson: or rather, increase the amount of people for certain projects.
+[22:25:50] Sethbgibson: And then track B is about improving evaluation of projects.
+[22:26:09] Sethbgibson: There were also past successful applications.
+[22:26:16] Sethbgibson: Let me give you the link to that.
+[22:26:33] Sethbgibson: So this is a grant making 50x that happened in the past.
+[22:26:38] Sethbgibson: And we can see the first, second, and third place.
+[22:26:48] Sethbgibson: The reward for this opportunity is $2,000, but the old one, I think it was only like $500 or something.
+[22:26:59] Sethbgibson: So the prize pool increased quite a bit.
+[22:27:05] Akhauriaaditi: Yeah.
+[22:27:08] Sethbgibson: Also, if you scroll down, you can see how they judge, like how they judged it for this one is the same as how they...
+[22:27:14] Sethbgibson: Judge it for the current one. So clarity of communication.
+[22:27:21] Sethbgibson: Rigor of analysis, likelihood to advance AI safety.
+[22:27:33] Akhauriaaditi: Well, I tried to open it and they started onboarding me. I'll open it again.
+[22:27:39] Sethbgibson: Oh yeah, I hate that.
+[22:27:41] Akhauriaaditi: It's asking me like thousand words questions.
+[22:27:48] Akhauriaaditi: Um...
+[22:27:49] Sethbgibson: Yeah, I hate that.
+[22:27:54] Sethbgibson: Let me see if that's actually the current.
+[22:28:02] Sethbgibson: Go to home, go to this.
+[22:28:19] Sethbgibson: I'm trying to find the other thing.
+[22:29:42] Sethbgibson: I'm not a fan of their software, but that's okay.
+[22:30:04] Sethbgibson: I finally added a button to change the volume of the bell, by the way.
+[22:30:12] Sethbgibson: Charge my phone.
+[22:30:13] Akhauriaaditi: Oh, good to know.
+[22:30:18] Sethbgibson: Because that was driving me crazy.
+[22:30:21] Akhauriaaditi: Yeah, it was pretty loud.
+[22:30:25] Sethbgibson: Yeah. Um...
+[22:31:48] Sethbgibson: Wow, OK.
+[22:31:54] Sethbgibson: Yeah.
+[22:32:00] Sethbgibson: This is like a better version. This is...
+[22:32:04] Sethbgibson: Mangrove, you know what's ironic? Mangrove, mangrove is basically a better...
+[22:32:12] Sethbgibson: Version of our original idea. That's the ironic part.
+[22:32:16] Akhauriaaditi: Oh.
+[22:32:20] Sethbgibson: Mangrove is like the thing that's hosting this grant, by the way.
+[22:32:28] Akhauriaaditi: So, I mean, they already have these things, like this feature?
+[22:32:34] Sethbgibson: Uh, they have co-working, they have...
+[22:32:39] Sethbgibson: Matching with other projects, yes.
+[22:32:45] Sethbgibson: Anyway, not, not.
+[22:32:46] Akhauriaaditi: How does it match with other projects?
+[22:32:50] Sethbgibson: Do you match with other projects?
+[22:32:56] Sethbgibson: by looking at the board of other projects that you're interested in and upvoting or and or
+[22:33:03] Sethbgibson: clicking to join them, and then you join them.
+[22:33:10] Akhauriaaditi: Oh, it's like a job board.
+[22:33:14] Sethbgibson: Yeah.
+[22:33:15] Akhauriaaditi: Oh, OK. Yeah.
+[22:33:15] Sethbgibson: but instead of a job board, it's a project board.
+[22:34:04] Sethbgibson: Hm.
+[22:34:22] Sethbgibson: Mhm.
+[22:34:28] Akhauriaaditi: Yeah, I was thinking, I mean, I have given an interview like this once.
+[22:34:34] Akhauriaaditi: where it was conversational, but in the sense that the AI is not talking to me, it's just, it had a pasted question.
+[22:34:43] Sethbgibson: Je...
+[22:34:46] Akhauriaaditi: But I have to give an audio answer, and then that's evaluated.
+[22:34:50] Sethbgibson: Yeah.
+[22:34:51] Akhauriaaditi: Yeah, and then the next question pops up, but you don't get a head start. Like, I have gotten a head start in those questions, like...
+[22:35:00] Akhauriaaditi: You have one minute to think and then you can answer, but we can just be immediately starting the audio and give...
+[22:35:08] Akhauriaaditi: At a certain time to finish that off.
+[22:35:10] Sethbgibson: Yeah, um, that's what I did with Delta drills.
+[22:35:17] Sethbgibson: With the audio,
+[22:35:23] Sethbgibson: Is it essentially, like, has, like, you have a very intelligent model create the questions, right?
+[22:35:30] Sethbgibson: And then it takes a long time to create the questions, and then when the audio model...
+[22:35:30] Akhauriaaditi: Ja.
+[22:35:37] Sethbgibson: goes in and essentially, like, asks questions to the person in a sort of audio conversation.
+[22:35:45] Sethbgibson: Um...
+[22:35:50] Akhauriaaditi: And even to further
+[22:35:53] Akhauriaaditi: Check this out, I mean, to curb down the LLM problem. We can start off by...
+[22:36:02] Akhauriaaditi: Questions related to their projects and then deep dive into
+[22:36:08] Akhauriaaditi: what their thought process was within it, how did they handle edge cases, and then ask specific questions within those projects related to, that would also relate to the evaluator's asks.
+[22:36:21] Akhauriaaditi: And move forward like that, and then keep on asking unrelated questions that even evaluator would want.
+[22:36:29] Sethbgibson: Right, so we have the predefined questions.
+[22:36:29] Akhauriaaditi: Like an interview. Yeah.
+[22:36:34] Sethbgibson: that are part of the set of things that an evaluator would know.
+[22:36:34] Akhauriaaditi: Yeah.
+[22:36:40] Sethbgibson: But then, and, and, but then we also have the the questions that take longer for the AI to, you know, generate, of course, because it's, you know.
+[22:36:50] Akhauriaaditi: Yeah. I think you can start off by taking some time. Yeah, I mean, the person can just upload their resume, CV, their projects.
+[22:36:52] Sethbgibson: Generated on the spot.
+[22:37:00] Akhauriaaditi: whatever they have to upload, and then our system can...
+[22:37:06] Akhauriaaditi: Take some time to process and then start the interview all in all. So that, yeah, yeah.
+[22:37:12] Sethbgibson: Right, and a lot of people are already gonna have things that they've written, so maybe...
+[22:37:18] Sethbgibson: Like, the way that it would work is...
+[22:37:24] Sethbgibson: Like, you would have a chat conversation in the beginning, and uh...
+[22:37:32] Sethbgibson: You, it starts off with, okay, upload any, now upload any supporting materials if you have any, your resume, blah, blah, blah.
+[22:37:41] Sethbgibson: You upload it, and if you don't have a proposal or any like sort of write-up, that's fine too, but if you do,
+[22:37:48] Akhauriaaditi: Mhm.
+[22:37:48] Sethbgibson: That will get incorporated. And then it starts.
+[22:37:56] Sethbgibson: Traversing the graph of questions.
+[22:38:01] Akhauriaaditi: Yeah, yeah.
+[22:38:19] Akhauriaaditi: I think that should be a good start.
+[22:38:23] Sethbgibson: Yeah. I mean, it could still be cheated.
+[22:38:29] Sethbgibson: but...
+[22:38:31] Akhauriaaditi: It's like the probability would be very lesser than.
+[22:38:35] Akhauriaaditi: What it would have been otherwise, I feel. Yeah.
+[22:38:35] Sethbgibson: Yeah, less. It's, I think, I think it would cut down, it would cut down but would not eliminate the cheating.
+[22:38:44] Akhauriaaditi: Yeah, I think that the the cheating part would be more of a
+[22:38:45] Sethbgibson: And then...
+[22:38:49] Akhauriaaditi: You know, eventual process, like you have to really do, you have to really have way more.
+[22:38:57] Akhauriaaditi: prototypes for these to really curb that down that I don't think any system is able to do that yet. So that will take a lot of tries. But for now, for a prototype, this is good to go because it's uh
+[22:39:02] Sethbgibson: Yeah. Yeah, for sure.
+[22:39:12] Sethbgibson: Well, what I was gonna...
+[22:39:12] Akhauriaaditi: Answering a lot of questions.
+[22:39:14] Sethbgibson: Yeah, I think that this cuts it down, and then after you have that AI interview, essentially...
+[22:39:24] Sethbgibson: You would like...
+[22:39:30] Sethbgibson: Have an inter, like, if you get past that round of the interview process, you would essentially...
+[22:39:36] Sethbgibson: Have a real human interview you, and that is much harder, more expensive.
+[22:39:39] Akhauriaaditi: Á đấy.
+[22:39:45] Sethbgibson: But also more, like, also harder to cheat.
+[22:39:45] Akhauriaaditi: Yes.
+[22:39:55] Akhauriaaditi: I mean, that's a given, right, that there'll be a human in the loop later on.
+[22:40:01] Sethbgibson: Yeah, for sure, for sure.
+[22:40:02] Akhauriaaditi: Yeah, so this makes it even better for them to get the top-notch.
+[22:40:09] Akhauriaaditi: people for evaluation, so that I feel like that it cuts a lot of people down in this case.
+[22:40:17] Akhauriaaditi: And there could be a lot of metrics that we could provide that, I mean,
+[22:40:18] Sethbgibson: Right.
+[22:40:24] Sethbgibson: Like, I don't know. Sorry, go ahead, I cut you off.
+[22:40:24] Akhauriaaditi: That lets you know. Yeah.
+[22:40:31] Akhauriaaditi: Oh no, uh, yeah, I mean, I think I was just following the same thing.
+[22:40:37] Sethbgibson: Um, I was just gonna say, I don't know, so like,
+[22:40:44] Sethbgibson: Currently, they are not doing interviews for proposals. Generally, you create a write-up of your proposal, you send it in, and it gets evaluated.
+[22:40:56] Sethbgibson: but I don't know whether they've considered or whether maybe, like, they're not currently doing interviews.
+[22:41:03] Sethbgibson: So that makes me think that maybe there's a reason that they're not doing interviews regarding it. I don't know.
+[22:41:10] Sethbgibson: I mean, I think, I mean, I think on the basis of what we discussed, it's a good idea, but...
+[22:41:18] Akhauriaaditi: Yeah, I feel like, yeah.
+[22:41:19] Sethbgibson: Better ideas than the proposals precisely because they can't just AI generate it, but...
+[22:41:25] Akhauriaaditi: Yeah, that's true. I do feel like this is a good start into thinking of how...
+[22:41:35] Akhauriaaditi: how authentic it can be. And then we can also, because this is not something that is easily solvable. It's...
+[22:41:44] Akhauriaaditi: Inevitable that LLM questions can come up and somehow people can get through the cracks of it all, so.
+[22:41:53] Sethbgibson: Even with
+[22:41:54] Akhauriaaditi: This is the hard thing to do.
+[22:41:56] Sethbgibson: Even with the interviews, uh like that are online, they have that like software or whatever that like in real time tells you what to say in the interviews. It's like, oh my gosh.
+[22:42:00] Akhauriaaditi: Yeah. Yeah.
+[22:42:09] Akhauriaaditi: Yeah, yeah, and I know I've seen um I've seen some softwares which are on your background and if you screen share for like coding interviews, it
+[22:42:22] Akhauriaaditi: transparently there on your screen, and it does not screen share for the interviewee interviewer. It's just for the interviewee, and they can, as soon as the question is asked by the interviewer, it can
+[22:42:34] Akhauriaaditi: Immediately give you the answer and you can just copy it from the screen. It's, there are so many things and it's so real time.
+[22:42:42] Akhauriaaditi: I mean, it's very hard to not cheat. Yeah, there are too many ways. If a person is that lazy or that desperate, they will do anything. So.
+[22:42:46] Sethbgibson: Damn.
+[22:42:55] Sethbgibson: Damn. Damn.
+[22:42:57] Akhauriaaditi: Especially, it's actually especially harder to
+[22:43:03] Akhauriaaditi: catch students who are likely applying to these things because students are so well versed with the new tools.
+[22:43:13] Akhauriaaditi: So you would not even know what, yeah, unless we have a list of all these tools, that's so eventual. That's what I'm saying, like, it's such a, I think this is a start to...
+[22:43:27] Akhauriaaditi: thinking in that direction, but this requires a research in itself, I believe.
+[22:43:34] Sethbgibson: Ja.
+[22:43:35] Akhauriaaditi: Yeah, or a human in the loop, that would be the easiest thing to actually figure out.
+[22:43:41] Akhauriaaditi: Nowadays even that's harder, but that would be more trustable.
+[22:43:47] Sethbgibson: Right, right.
+[22:43:49] Akhauriaaditi: Yeah.
+[22:43:52] Sethbgibson: OK.
+[22:43:56] Sethbgibson: Maybe we'll start building it then.
+[22:43:58] Akhauriaaditi: Yeah, we should, we should.
+[22:44:02] Sethbgibson: Um...
+[22:44:10] Sethbgibson: Let me see. Oh, um...
