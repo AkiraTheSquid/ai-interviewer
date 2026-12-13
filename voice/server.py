@@ -13,6 +13,8 @@ the answer is transcribed and kept, Del asks the next one.
     GET  /api/voice/say?sid=&m=        audio            Del says message m: "intro", "outro",
                                                         or a question id (never one ahead)
     GET  /api/voice/line?k=            audio            a fixed line: again / trouble / busy / ackN
+    GET  /api/voice/text?sid=&m=       {text}           message m as text (the typed interview)
+    POST /api/voice/typed?sid=&q= {text}  snapshot     a typed answer to the open question
     POST /api/voice/answer?sid=&q=     {heard, again?, ack, ...snapshot}   again: asked to hear it again
          (multipart file "audio")                       the spoken answer to the open question
 
@@ -687,17 +689,59 @@ async def answer(request: Request, sid: str = Query(max_length=64), q: str = Que
         folder = DATA / "sessions" / sid
         folder.mkdir(parents=True, exist_ok=True)
         (folder / name).write_bytes(data)
-        _append(sid, {"k": "answer", "q": q, "text": text, "audio": name, "bytes": len(data)})
-        after = snapshot(sid)
-        if after["phase"] == "done" and _memo_ok(_start(sid)):
-            # In the background: the applicant hears the goodbye meanwhile. Counted against
-            # the site-wide memo limit like a reviewer's; over it, a reviewer writes it later.
-            if _is_writing(sid) or spend_all(("*", "memo", PER_HOUR_ALL["memo"])):
-                start_memo(sid)
-            else:
-                logger.warning("memo: hourly limit reached, %s left for a reviewer to write", sid)
-        ack = None if after["phase"] == "done" else f"ack{snap['n'] % len(ACKS)}"
-        return {"heard": True, "ack": ack, **after}
+        return _take(sid, snap, {"k": "answer", "q": q, "text": text, "audio": name, "bytes": len(data)})
+
+
+TYPED_MAX = 4000   # characters in one typed answer: a long spoken answer is about this
+
+
+class TypedIn(BaseModel):
+    text: str = Field(max_length=TYPED_MAX)
+
+
+@app.get("/api/voice/text")
+async def text_route(request: Request, sid: str = Query(max_length=64), m: str = Query(max_length=40)) -> dict:
+    """The words of message `m` as text, for the typed interview: the same rule as
+    /say (the open question or one already asked, never one ahead)."""
+    _mine(sid, _me(request))
+    return {"text": _spoken(sid, m)}
+
+
+@app.post("/api/voice/typed")
+async def typed(body: TypedIn, request: Request, sid: str = Query(max_length=64), q: str = Query(max_length=40)) -> dict:
+    """A typed answer to the open question (for anyone who cannot or would rather
+    not speak). Kept like a spoken one, marked typed; there is no recording."""
+    _mine(sid, _me(request))
+    async with _lock(sid):
+        snap = snapshot(sid)
+        if snap["phase"] != "question" or snap["q"] != q:
+            raise HTTPException(status.HTTP_409_CONFLICT, "That question is no longer open.")
+        text = " ".join(body.text.split())
+        t = _norm(text)
+        if len(t.replace(" ", "")) < 2 or all(w in FILLERS for w in t.split()):
+            return {"heard": False, "ack": None, **snap}
+        if asks_again(text):   # nothing is kept but the request: free, like the check above
+            _append(sid, {"k": "again", "q": q, "text": text, "typed": True})
+            return {"heard": False, "again": True, "ack": None, **snap}
+        # Only a kept answer counts against the hour (no model call is made for a typed one).
+        if not spend_all((sid, "hear", PER_HOUR["hear"]), ("*", "hear", PER_HOUR_ALL["hear"])):
+            raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Answer limit reached for this hour.")
+        return _take(sid, snap, {"k": "answer", "q": q, "text": text, "typed": True})
+
+
+def _take(sid: str, snap: dict, record: dict) -> dict:
+    """Keep an answer to the open question (spoken or typed); start the memo after the last one."""
+    _append(sid, record)
+    after = snapshot(sid)
+    if after["phase"] == "done" and _memo_ok(_start(sid)):
+        # In the background: the applicant hears the goodbye meanwhile. Counted against
+        # the site-wide memo limit like a reviewer's; over it, a reviewer writes it later.
+        if _is_writing(sid) or spend_all(("*", "memo", PER_HOUR_ALL["memo"])):
+            start_memo(sid)
+        else:
+            logger.warning("memo: hourly limit reached, %s left for a reviewer to write", sid)
+    ack = None if after["phase"] == "done" else f"ack{snap['n'] % len(ACKS)}"
+    return {"heard": True, "ack": ack, **after}
 
 
 # --- the memo and the reviewer's page ---------------------------------------------------
@@ -915,7 +959,7 @@ def review_one(request: Request, sid: str = Query(max_length=64)) -> dict:
             "id": q["id"], "n": i + 1, "stage": q.get("stage"), "text": q["text"],
             "criterion": q.get("criterion"), "criterion_name": names.get(q.get("criterion")),
             "listening_for": q.get("listening_for"),
-            "answer": a and {"text": a["text"], "audio": a.get("audio"), "t": a.get("t")},
+            "answer": a and {"text": a["text"], "audio": a.get("audio"), "typed": bool(a.get("typed")), "t": a.get("t")},
             "again": sum(1 for r in recs if r.get("k") == "again" and r.get("q") == q["id"]),
             "unheard": sum(1 for r in recs if r.get("k") == "unheard" and r.get("q") == q["id"]),
             "open": i == n,

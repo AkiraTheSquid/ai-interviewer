@@ -191,9 +191,37 @@
     });
   }
 
+  /* Before anything is recorded: what happens to the answers, and an "I agree".
+     Asked before every new interview (never remembered by the browser: a shared
+     computer's next applicant must agree for themselves); going back to one already
+     begun, the person agreed when they began it. */
+  function consent() {
+    return new Promise((resolve) => {
+      const item = (b, text) => el("li", "", el("b", "", b), " " + text);
+      const yes = el("button", "pj-go", "I agree, continue");
+      yes.type = "button";
+      const screen = el("main", "si cs",
+        el("h1", "si-title", "Before you start"),
+        el("ul", "cs-list",
+          item("Del is an AI.", "It asks the questions aloud and listens. You can type your answers instead."),
+          item("Your answers are recorded.", "The recording and a transcript are kept with your interview."),
+          item("Who sees them:", "the funder\u2019s reviewers. Your answers go to OpenAI to turn speech into text and to help write the reviewers\u2019 summary."),
+          item("People decide.", "Del gives no score. A reviewer makes the call.")),
+        el("p", "cs-note", "Del is a hackathon prototype. Pause any time, or close the page to stop."),
+        yes);
+      yes.addEventListener("click", () => {
+        screen.remove();
+        resolve();
+      });
+      document.body.append(screen);
+      yes.focus();
+    });
+  }
+
   /* Is the project asked for now? Only before a new interview: none yet, or "?new=1". */
   async function ready(limits, has) {
     const wantsNew = new URL(location.href).searchParams.has("new");
+    if (wantsNew || !has) await consent();
     const prepared = limits && (wantsNew || !has) ? await projectScreen(limits, wantsNew && has) : null;
     window.DelVoice.mount(document.body, prepared);
   }

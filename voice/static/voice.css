@@ -163,6 +163,38 @@ body { background: var(--bg); color: var(--text); font: 15px/1.5 var(--ui-font);
 .vm-btn svg { fill: currentColor; height: 24px; stroke: currentColor; width: 24px; }
 .vm-btn:focus-visible { outline: 2px solid var(--xp-to); outline-offset: 3px; }
 
+/* "Type my answers instead": a quiet text button under the state line. */
+.vm-type {
+  background: none; border: 0; color: var(--muted); cursor: pointer; font: inherit; font-size: 14px;
+  margin-top: 4px; padding: 6px 10px; text-decoration: underline; text-underline-offset: 3px;
+}
+.vm-type:hover { color: var(--text); }
+.vm-type:focus-visible { outline: 2px solid var(--xp-to); outline-offset: 2px; border-radius: 6px; }
+
+/* The typed interview (voice.js typeMode): one question, one box. */
+.vt {
+  box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; inset: 0; justify-content: center;
+  margin: 0 auto; max-width: 640px; padding: 72px 20px 32px; position: fixed; user-select: text;
+}
+.vt-n { color: var(--muted); font-size: 14px; margin: 0; }
+.vt-q { color: var(--text); font-size: clamp(20px, 3vw, 26px); font-weight: 650; line-height: 1.35; margin: 0; }
+.vt-box {
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 14px; box-sizing: border-box;
+  color: var(--text); font: inherit; font-size: 16px; line-height: 1.5; padding: 14px; resize: vertical; width: 100%;
+}
+.vt-box:focus-visible { outline: 2px solid var(--xp-to); outline-offset: 2px; }
+.vt-send {
+  align-self: flex-start; background: #1f6bff; border: 0; border-radius: 999px; color: #fff; cursor: pointer;
+  font: inherit; font-weight: 600; padding: 11px 22px;
+}
+.vt-send:disabled { cursor: default; opacity: 0.6; }
+.vt-send:focus-visible, .vt-back:focus-visible { outline: 2px solid var(--xp-to); outline-offset: 3px; }
+.vt-err { color: var(--muted); margin: 0; min-height: 1.4em; }
+.vt-back {
+  align-self: flex-start; background: none; border: 0; color: var(--muted); cursor: pointer; font: inherit;
+  font-size: 14px; padding: 0; text-decoration: underline; text-underline-offset: 3px;
+}
+
 /* Read by screen readers only: the full state. */
 .vm-sr {
   clip: rect(0 0 0 0);

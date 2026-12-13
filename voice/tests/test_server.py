@@ -116,6 +116,33 @@ def test_asking_for_the_question_again_records_nothing_and_keeps_it_open():
     assert answer(sid, IDS[0]).json()["heard"] is True   # a real answer still counts afterwards
 
 
+def test_typed_answers_go_through_the_same_sitting():
+    sid = new()["sid"]
+    typed = lambda q, text: c.post(f"/api/voice/typed?sid={sid}&q={q}", json={"text": text})   # noqa: E731
+    assert c.get(f"/api/voice/text?sid={sid}&m={IDS[0]}").json() == {"text": server.QUESTIONS[0]["text"]}
+    assert c.get(f"/api/voice/text?sid={sid}&m={IDS[1]}").status_code == 404   # never one ahead
+    assert typed(IDS[1], "An answer.").status_code == 409                       # not the open question
+    assert typed(IDS[0], "  um ").json()["heard"] is False
+    r = typed(IDS[0], "Sorry, what was the question?").json()
+    assert r["heard"] is False and r["again"] is True and r["n"] == 0
+    assert typed(IDS[0], "x" * (server.TYPED_MAX + 1)).status_code == 422
+    used = len(server._spent.get((sid, "hear"), ()))
+    for _ in range(5):
+        typed(IDS[0], "uh")
+        typed(IDS[0], "Can you repeat that?")
+    assert len(server._spent.get((sid, "hear"), ())) == used   # turned away: nothing used up
+    r = typed(IDS[0], "We built   password-locked\nmodels.").json()
+    assert r["heard"] is True and r["n"] == 1 and r["q"] == IDS[1] and "text" not in r
+    answer(sid, IDS[1])                                                          # spoken and typed mix
+    rec = [x for x in server._records(sid) if x["k"] == "answer"]
+    assert rec[0] == {**rec[0], "text": "We built password-locked models.", "typed": True} and "audio" not in rec[0]
+    assert "typed" not in rec[1] and rec[1]["audio"]
+    for q in IDS[2:]:
+        assert typed(q, "Another typed answer.").json()["heard"] is True
+    assert c.get(f"/api/voice/session?sid={sid}").json()["phase"] == "done"
+    assert c.post(f"/api/voice/typed?sid=nope&q={IDS[0]}", json={"text": "hi there"}).status_code == 404
+
+
 def test_asks_again_rule():
     for said in ("What's the question?", "what is the question again", "Say it one more time.", "Huh?",
                  "Sorry, I didn't hear you.", "Repeat that, please.", "What did you just ask?", "Excuse me?", "Say again?",

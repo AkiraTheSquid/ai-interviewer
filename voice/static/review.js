@@ -302,12 +302,13 @@
       h("p.memo-line", M.headline),
       h("h3", "What they propose"), h("p", M.proposal),
       h("h3", "Criterion by criterion"),
+      h("p.self-note", "Quotes are the applicant\u2019s own words: self-reported, not checked against anything else."),
       ...M.criteria.map((c) => {
         const crit = nameOf[c.criterion] || { name: c.criterion };
         return h("div.crit", { id: `crit-${c.criterion}` },
           h("div.crit-top", h("span.crit-name", crit.name), h("span.chip", { data: { s: c.rating } }, RATING[c.rating] || c.rating)),
           h("p", c.finding),
-          c.evidence.map((e) => h("p.quote", e.quote, ref(e.q))),
+          c.evidence.map((e) => h("p.quote", e.quote, ref(e.q), h("span.self", "Self-reported"))),
           h("p", h("span.lbl", "Another reading: "), c.rival),
           h("p", h("span.lbl", "Ask: "), c.ask_next),
           crit.says ? h("details", { data: { k: `says-${c.criterion}` } }, h("summary", "The funder's words"),
@@ -357,6 +358,7 @@
         const flags = [];
         if (q.again) flags.push(`Asked to hear the question again ×${q.again}`);
         if (q.unheard) flags.push(`Not heard the first time ×${q.unheard}`);
+        if (q.answer.typed) flags.push("Typed, not spoken");
         return h("article.ans", { id: `q-${q.id}` },
           h("div.ans-top", h("span.ans-n", `Q${q.n}`), h("span.ans-stage", label)),
           h("p.ans-q", q.text),

@@ -30,6 +30,17 @@
 .who-out:hover, .who-new:hover, .who-review:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
 .who-out:focus-visible, .who-new:focus-visible, .who-review:focus-visible { outline: 2px solid var(--xp-to); outline-offset: 2px; }
 
+/* Consent: before the project and the orb. */
+.cs { gap: 16px; }
+.cs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; width: min(520px, 100%); text-align: left; }
+.cs-list li {
+  padding: 12px 16px; border: 1px solid var(--border-strong); border-radius: 14px; color: var(--muted);
+  background: color-mix(in srgb, var(--text) 3%, var(--bg));
+}
+.cs-list b { color: var(--text); }
+.cs-note { margin: 0; max-width: 46ch; font-size: 14px; color: var(--muted); }
+.cs .pj-go:focus-visible { outline: 2px solid var(--xp-to); outline-offset: 2px; }
+
 /* "Your project": one box and one button, before the orb. */
 .pj { gap: 12px; }
 .pj .pj-note { max-width: 46ch; }

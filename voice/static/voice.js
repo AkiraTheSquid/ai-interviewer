@@ -474,6 +474,7 @@
     const idle = IDLE.includes(s);
     const pb = ui.querySelector(".vm-pause");
     pb.hidden = ["ready", "done", "nosupport"].includes(s);
+    ui.querySelector(".vm-type").hidden = s === "done";
     pb.setAttribute("aria-label", idle ? "Go on" : "Pause");
     if (!pb.firstChild || IDLE.includes(was) !== idle) pb.replaceChildren(icon(idle ? "play" : "pause"));
   }
@@ -542,6 +543,80 @@
               && (window.AudioContext || window.webkitAudioContext));
   }
 
+  /* The typed interview: the same sitting, one question at a time as text, for anyone who
+     cannot or would rather not speak (or whose browser cannot record). "Back to speaking"
+     returns to the orb; either way the next open question is the one asked. */
+  function typeMode(root) {
+    if (!IDLE.includes(ui.dataset.state) && ui.dataset.state !== "nosupport") pause();
+    const n = el("p", "vt-n");
+    const q = el("h1", "vt-q");
+    const box = el("textarea", "vt-box");
+    box.rows = 7;
+    box.maxLength = 4000;
+    box.setAttribute("aria-label", "Your answer");
+    box.placeholder = "Type your answer here.";
+    const send = el("button", "vt-send", "Send answer");
+    const err = el("p", "vt-err");
+    err.setAttribute("role", "alert");
+    const back = el("button", "vt-back", "Back to speaking");
+    const panel = el("main", "vt", n, q, box, send, err, back);
+    for (const b of panel.querySelectorAll("button")) b.type = "button";
+    let open = null;
+    const busy = (on, label) => { send.disabled = box.readOnly = on; send.textContent = on ? label : "Send answer"; };
+    async function show(snap) {
+      err.textContent = "";
+      if (snap.phase === "done") {
+        open = null;
+        n.textContent = `${snap.total} of ${snap.total} answered`;
+        q.textContent = "That was the last question. Thank you!";
+        box.hidden = send.hidden = back.hidden = true;
+        return;
+      }
+      const r = await api(`/text?sid=${enc(sid)}&m=${enc(snap.q)}`);
+      if (!r.ok) throw fail(r);
+      open = snap.q;
+      n.textContent = `Question ${snap.n + 1} of ${snap.total}`;
+      q.textContent = (await r.json()).text;
+      box.value = "";
+      box.focus();
+    }
+    async function first() {
+      busy(true, "Loading…");
+      try { await show(await sitting()); } catch (_) { err.textContent = "Can't reach the server. Try again."; }
+      busy(false);
+    }
+    send.addEventListener("click", async () => {
+      const text = box.value.trim();
+      if (!open) return;
+      if (text.length < 2) { err.textContent = "Type your answer first."; box.focus(); return; }
+      busy(true, "Sending…");
+      try {
+        const r = await api(`/typed?sid=${enc(sid)}&q=${enc(open)}`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+        if (r.status === 409) await show(await sitting());   // already answered elsewhere: go on from where it is
+        else if (!r.ok) err.textContent = r.status === 429 ? "Too many answers this hour. Try again later." : "That didn't go through. Try again.";
+        else {
+          const s = await r.json();
+          if (s.again) err.textContent = "The question is above. Take your time, then type your answer.";
+          else if (!s.heard) err.textContent = "Add a little more to your answer.";
+          else await show(s);
+        }
+      } catch (_) {
+        err.textContent = "Can't reach the server. Your answer is still here: try again.";
+      }
+      busy(false);
+    });
+    back.addEventListener("click", () => {
+      panel.remove();
+      ui.hidden = false;
+      greeted = true;   // back to the orb mid-interview: straight to the open question, no welcome again
+      if (ui.dataset.state !== "nosupport") setState(supported() ? "paused" : "nosupport");
+    });
+    ui.hidden = true;
+    root.append(panel);
+    first();
+  }
+
   /* Draw the screen into `root`. `?new=1` forgets the sitting kept in this browser.
      `mine`: a sitting just made for this page (its questions were prepared): go on from it. */
   function mount(root, mine = null) {
@@ -566,10 +641,12 @@
     const sr = el("p", "vm-sr");
     sr.setAttribute("aria-live", "polite");
     const pb = el("button", "vm-btn vm-pause");
-    ui = el("main", "vm", orb, say, el("div", "vm-bar", pb), sr);
+    const type = el("button", "vm-type", "Type my answers instead");
+    ui = el("main", "vm", orb, say, type, el("div", "vm-bar", pb), sr);
     for (const b of ui.querySelectorAll("button")) b.type = "button";
     ui.setAttribute("aria-label", "Voice interview");
     orb.addEventListener("click", onOrb);
+    type.addEventListener("click", () => typeMode(root));
     pb.addEventListener("click", () => { if (IDLE.includes(ui.dataset.state)) start(); else pause(); });
     root.append(ui);
     document.addEventListener("visibilitychange", onVisible);
