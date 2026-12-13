@@ -62,13 +62,14 @@
 .home {
   position: relative; isolation: isolate; height: 100dvh; overflow-y: auto; overflow-x: hidden;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: clamp(12px, 2.4vh, 22px); padding: 56px 20px 28px; text-align: center;
+  gap: clamp(10px, 2vh, 20px); padding: 48px 20px 24px; text-align: center;
   font: 16px/1.5 var(--ui-font);
 }
-.home .orb3 { width: clamp(140px, 27vh, 240px); margin-bottom: 6px; animation: orb-float 7s ease-in-out infinite; }
+.home .orb3 { width: clamp(120px, 22vh, 230px); margin-bottom: 6px; animation: orb-float 7s ease-in-out infinite; }
 
 .home-hello { margin: 0; font-size: 14px; color: var(--soft); letter-spacing: 0.01em; }
 .home-title { margin: 0; font-size: clamp(26px, min(4.2vw, 5.4vh), 42px); line-height: 1.22; font-weight: 700; letter-spacing: -0.02em; }
+.home-sub { margin: -4px 0 0; max-width: 64ch; font-size: clamp(14px, 1.9vh, 16.5px); line-height: 1.5; color: var(--soft); }
 
 /* the two doors: frosted glass */
 .doors { display: grid; grid-template-columns: repeat(2, minmax(0, 320px)); gap: 12px; margin-top: clamp(6px, 2vh, 18px); }
@@ -122,9 +123,10 @@
 @keyframes intro-out { to { opacity: 0; visibility: hidden; } }
 .has-intro .orb3 { animation: intro-orb 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) 2.55s both, orb-float 7s ease-in-out 3.8s infinite; }
 @keyframes intro-orb { from { opacity: 0; transform: scale(0.6); filter: blur(10px); } to { opacity: 1; transform: none; filter: none; } }
-.has-intro .home-hello, .has-intro .home-title, .has-intro .doors, .has-intro .tick { animation: intro-rise 0.8s ease both; }
+.has-intro .home-hello, .has-intro .home-title, .has-intro .home-sub, .has-intro .doors, .has-intro .tick { animation: intro-rise 0.8s ease both; }
 .has-intro .home-hello { animation-delay: 2.85s; }
 .has-intro .home-title { animation-delay: 3s; }
+.has-intro .home-sub { animation-delay: 3.1s; }
 .has-intro .doors { animation-delay: 3.2s; }
 .has-intro .tick { animation-delay: 3.4s; }
 @keyframes intro-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }

@@ -82,6 +82,7 @@
       deco(el("div", "orb3", el("div", "ribs", el("i", "rib"), el("i", "rib"), el("i", "rib"), el("i", "rib")), el("span", "orb3-rim"))),
       el("p", "home-hello", "Hi, I\u2019m Del"),
       el("h1", "home-title", "Hear every applicant.", el("br"), "Judge before the AI does."),
+      el("p", "home-sub", "Reviewers can\u2019t interview hundreds of applicants. Del can, in depth, so your time goes into judging, not reading. The decision stays yours."),
       el("div", "doors",
         el("section", "door", el("h2", "", "Applying for a grant"), btn, err),
         el("section", "door", el("h2", "", "Reviewing for a funder"), link("/review", "Open reviewer page \u2192", "door-go"))),
