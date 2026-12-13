@@ -7,11 +7,13 @@ the answer is transcribed and kept, Del asks the next one.
 
     POST /api/voice/session[?fresh=1]  → snapshot       my sitting (signed in: the latest one
                                                         unless fresh=1; else always a new one)
+    POST /api/voice/project {text}     → snapshot       a new sitting whose questions are written
+                                                        about this applicant's own project
     GET  /api/voice/session?sid=       → snapshot       where a sitting is
     GET  /api/voice/say?sid=&m=        audio            Del says message m: "intro", "outro",
                                                         or a question id (never one ahead)
     GET  /api/voice/line?k=            audio            a fixed line: again / trouble / busy / ackN
-    POST /api/voice/answer?sid=&q=     {heard, ack, ...snapshot}
+    POST /api/voice/answer?sid=&q=     {heard, again?, ack, ...snapshot}   again: asked to hear it again
          (multipart file "audio")                       the spoken answer to the open question
 
     snapshot = {sid, phase: "question" | "done", q: <open question id or null>, n, total}
@@ -24,16 +26,38 @@ Rules kept from Delta Drills:
 * Speech calls are counted per sitting and overall, so an open page cannot run
   up the OpenAI bill.
 
+The questions. Without VOICE_EVALUATOR every sitting asks questions.json, in order.
+With it (VOICE_EVALUATOR=ltff → evaluators/ltff.json, what one funder has said in
+public that it looks for) a sitting asks questions of its own: Del's opening and
+closing question from questions.json, and between them one question per criterion
+of the funder, written by a model (question_writer.py) and checked there. They are
+either the general set (evaluators/ltff.questions.json, written once) or, through
+/api/voice/project, a set written about the project this applicant described. A
+sitting's own questions are kept in its log when it starts, so nothing that changes
+later can move it. What each question tests, and what a reviewer should listen for,
+stay in the log for the memo: the page gets neither, and the ids it sees (q01 …)
+say nothing about what is being asked.
+
 Sign-in (accounts.py) is with Google only, and is on when GOOGLE_CLIENT_ID is
 set: then every /api/voice call needs a signed-in session, and a sitting can
 only be reached by the person it belongs to. Without it (local use) a sitting
 is known by its unguessable id alone, so keep that to localhost (the default).
 
-    GET  /api/config                   {google_client_id}
+    GET  /api/config                   {google_client_id, project: null | {min, max}}
     POST /api/auth/google {credential} sign in (sets the session cookie)
     POST /api/auth/logout
-    GET  /api/me                       {user} or 401
+    GET  /api/me                       {user, sitting: have I one already, reviewer} or 401
     GET  /api/health
+
+The memo (memo.py) is written in the background when a funder's interview ends, from
+its answers, the applicant's description and a web search, and checked there (every
+quote word for word, every link one the search returned). Reviewers (VOICE_REVIEWERS,
+or anyone with sign-in off) read interviews, live or finished, at /review:
+
+    GET  /api/review/interviews        {interviews: [...]}  newest first
+    GET  /api/review/interview?sid=    one interview: questions, answers, memo
+    GET  /api/review/audio?sid=&f=     one answer's recording
+    POST /api/review/memo?sid=         write (or write again) the memo now
 
 Every write must carry the header X-Requested-With: del-voice (a page on
 another site cannot add it).
@@ -41,6 +65,10 @@ another site cannot add it).
     OPENAI_API_KEY   from the environment or voice/.env
     GOOGLE_CLIENT_ID see accounts.py
     VOICE_DATA       where sittings and the audio cache go (default voice/data)
+    VOICE_EVALUATOR  the funder whose criteria the questions are written from (see above)
+    VOICE_REVIEWERS  comma-separated Google emails that may open /review
+    MEMO_MODEL       the model that writes the memo (default: QUESTION_MODEL's)
+    QUESTION_MODEL   the model that writes them (see question_writer.py)
     VOICE_FAKE=1     no OpenAI: a tone for every "say" (VOICE_FAKE_SECONDS long),
                      canned text for "hear" (tests)
 """
@@ -58,6 +86,7 @@ import os
 import re
 import secrets
 import struct
+import threading
 import time
 import wave
 from collections import deque
@@ -65,11 +94,13 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, File, HTTPException, Query, Request, Response, UploadFile, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 import accounts
+import memo
+import question_writer
 
 logger = logging.getLogger("voice")
 
@@ -80,6 +111,34 @@ QUESTIONS: list[dict] = SCRIPT["questions"]
 QID = {q["id"]: i for i, q in enumerate(QUESTIONS)}
 ACKS: list[str] = SCRIPT["acks"]
 LINES: dict[str, str] = {**SCRIPT["lines"], **{f"ack{i}": a for i, a in enumerate(ACKS)}}
+EVALUATOR_ID = os.environ.get("VOICE_EVALUATOR", "").strip()
+PROJECT_MIN, PROJECT_MAX = 200, question_writer.MAX_PROPOSAL_CHARS   # characters of the applicant's description
+WRITE_CALL_S = 60.0     # one call to the model that writes the questions
+WRITE_S = 130.0         # the whole writing: a draft that fails its checks is sent back once
+
+
+def _funder() -> Optional[tuple[dict, list[dict]]]:
+    """(the evaluator, its general questions) when VOICE_EVALUATOR names one. A name that
+    cannot be served stops the server from starting: a publish then goes back by itself."""
+    if not EVALUATOR_ID:
+        return None
+    if not question_writer.QUESTION_ID.match(EVALUATOR_ID):
+        raise RuntimeError(f"VOICE_EVALUATOR={EVALUATOR_ID!r} is not the name of an evaluator file")
+    folder = ROOT / "evaluators"
+    evaluator = question_writer.load_evaluator(folder / f"{EVALUATOR_ID}.json")
+    shipped = json.loads((folder / f"{EVALUATOR_ID}.questions.json").read_text(encoding="utf-8"))
+    general = shipped["questions"]
+    problems = question_writer.check(general, evaluator)
+    if not shipped.get("evaluator") == evaluator["id"] == EVALUATOR_ID:
+        problems.append(f"it and {EVALUATOR_ID}.json must both be for {EVALUATOR_ID!r}")
+    missing = [a for a in question_writer.ANCHORS if a not in QID]
+    if problems or missing:
+        raise RuntimeError(f"evaluators/{EVALUATOR_ID}.questions.json cannot be asked: "
+                           + "; ".join(problems + [f"questions.json has no {a!r} question" for a in missing]))
+    return evaluator, general
+
+
+FUNDER = _funder()
 
 TTS_MODEL = "gpt-4o-mini-tts"
 TTS_VOICE = "marin"
@@ -92,16 +151,17 @@ STT_PROMPT = "A grant applicant talking about their AI safety research project: 
 MAX_AUDIO_BYTES = 16 * 1024 * 1024   # ~8 min of opus; the page stops at 6
 TIMEOUT_S = 45.0
 PER_HOUR = {"say": 150, "hear": 60}              # one sitting
-PER_HOUR_USER = {"session": 3}                   # one signed-in person
+PER_HOUR_USER = {"session": 3, "write": 6}       # one signed-in person (write: questions written by the model)
 PER_HOUR_IP = {"login": 30}                      # one address
 CSRF_HEADER = "del-voice"
 # Every sitting together. "voicing" = text-to-speech calls actually made (the
 # rest of "say" comes from the disk cache): the script has ~25 lines in all.
-PER_HOUR_ALL = {"say": 1500, "hear": 600, "session": 60, "voicing": 200}
+PER_HOUR_ALL = {"say": 1500, "hear": 600, "session": 60, "voicing": 200, "write": 40, "memo": 60}
 EXT = {"webm": "webm", "mp4": "mp4", "m4a": "mp4", "aac": "mp4", "ogg": "ogg", "wav": "wav", "mpeg": "mp3"}
 SID = re.compile(r"^[A-Za-z0-9_-]{20,64}$")
 FAKE = os.environ.get("VOICE_FAKE") == "1"
 FAKE_TEXT = os.environ.get("VOICE_FAKE_TEXT", "This is a test answer.")
+_fake_said = 0
 
 
 # --- the sitting: an append-only log ------------------------------------------------
@@ -141,21 +201,52 @@ def _append(sid: str, rec: dict) -> None:
         f.write(json.dumps({"t": round(time.time(), 3), **rec}, ensure_ascii=False) + "\n")
 
 
-def _place(sid: str) -> tuple[list[str], int]:
-    """(this sitting's questions in its own order, how many of them are answered).
-    The order is the one logged when the sitting started, so editing
-    questions.json never moves a sitting that is under way; a question since
-    removed from the script is dropped from it."""
+def _place(sid: str) -> tuple[list[str], int, dict[str, str]]:
+    """(this sitting's questions in its own order, how many of them are answered,
+    the words of each). The order is the one logged when the sitting started, so
+    editing questions.json never moves a sitting that is under way; a question
+    since removed from the script is dropped from it. A sitting that started with
+    questions of its own (see `_own`) has their words in its log too, and
+    questions.json does not touch it at all."""
     recs = _records(sid)
     start = next((r for r in recs if r.get("k") == "start"), {})
-    order = [q for q in start.get("questions") or [x["id"] for x in QUESTIONS] if q in QID]
+    own = start.get("script")
+    words = {q["id"]: q["text"] for q in (own if isinstance(own, list) else QUESTIONS)}
+    order = [q for q in start.get("questions") or [x["id"] for x in QUESTIONS] if q in words]
     done = {r.get("q") for r in recs if r.get("k") == "answer"}
     n = next((i for i, q in enumerate(order) if q not in done), len(order))
-    return order, n
+    return order, n, words
+
+
+def _own(written: list[dict]) -> list[dict]:
+    """A sitting's own questions: Del's opening question, the written ones, Del's
+    closing one. The written ones are given plain ids (q01 …): the id goes to the
+    page, and the writer's own name for a question ("half-budget") would tell the
+    applicant what it is after. That name is kept as `name`."""
+    first, last = (QUESTIONS[QID[a]] for a in question_writer.ANCHORS)
+    return [first, *({**q, "id": f"q{i:02d}", "name": q["id"]} for i, q in enumerate(written, 1)), last]
+
+
+def _begin(me: Optional[dict], own: Optional[list[dict]] = None, keep: Optional[dict[str, str]] = None, **more) -> str:
+    """A new sitting, logged: its id. `own`: questions of its own instead of
+    questions.json. `keep`: {file name: text} to keep beside it. It becomes the
+    person's sitting last, once everything about it is on disk."""
+    sid = secrets.token_urlsafe(24)
+    p = DATA / "sessions" / f"{sid}.jsonl"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    for name, text in (keep or {}).items():
+        (p.with_suffix("")).mkdir(exist_ok=True)
+        (p.with_suffix("") / name).write_text(text, encoding="utf-8")
+    p.touch()
+    _append(sid, {"k": "start", "questions": [q["id"] for q in own or QUESTIONS],
+                  **({"script": own} if own else {}), **more, **({"user": me["id"]} if me else {})})
+    if me is not None:
+        accounts.add_sitting(sid, me["id"])
+    return sid
 
 
 def snapshot(sid: str) -> dict:
-    order, n = _place(sid)
+    order, n, _ = _place(sid)
     done = n >= len(order)
     return {"sid": sid, "phase": "done" if done else "question",
             "q": None if done else order[n], "n": n, "total": len(order)}
@@ -179,6 +270,20 @@ def spend(who: str, kind: str, limit: int, now: Optional[float] = None) -> bool:
         return False
     q.append(now)
     return True
+
+
+def room(who: str, kind: str, limit: int, now: Optional[float] = None) -> bool:
+    """Would `spend` say yes? Nothing is used up."""
+    now = time.time() if now is None else now
+    return sum(1 for t in _spent.get((who, kind), ()) if now - t < 3600) < limit
+
+
+def spend_all(*takes: tuple[str, str, int]) -> bool:
+    """`spend` for each (who, kind, limit), or for none of them: a call refused by
+    one limit (the site's, say) must not use up another (the person's)."""
+    if not all(room(*t) for t in takes):
+        return False
+    return all([spend(*t) for t in takes])
 
 
 def _key() -> str:
@@ -257,11 +362,24 @@ async def say(text: str) -> tuple[bytes, str]:
 
 
 async def hear(data: bytes, filename: str, mime: str) -> str:
-    if FAKE:
-        return FAKE_TEXT
+    if FAKE:   # "a|b": said in turn, one per answer (browser tests)
+        global _fake_said
+        _fake_said += 1
+        return FAKE_TEXT.split("|")[(_fake_said - 1) % len(FAKE_TEXT.split("|"))]
     r = await _client().audio.transcriptions.create(model=STT_MODEL, file=(filename, data, mime),
                                                     prompt=STT_PROMPT)
     return (r.text or "").strip()
+
+
+async def written(project: str) -> list[dict]:
+    """The funder's questions, written about this project by the model and checked
+    (alone, so a test can stand in for it). Off the event loop: it takes 10 to 30 s,
+    and other sittings go on meanwhile."""
+    evaluator, general = FUNDER
+    if FAKE:
+        return [dict(q) for q in general]
+    ask = question_writer.openai_ask(question_writer.MODEL, timeout=WRITE_CALL_S, retries=0)
+    return await asyncio.to_thread(question_writer.write, evaluator, ask, project)
 
 
 def _norm(s: str) -> str:
@@ -289,6 +407,45 @@ def heard(text: str, question: str) -> bool:
     return True
 
 
+# Asking for the question again is not an answer: Del used to record "what was
+# the question?" as the answer and move on (Seth, 2026-12-12). The request has to
+# open what was said (after "sorry", "um" …) and be nearly all of it, so an answer
+# that only contains such words ("we run it one more time …") still counts.
+AGAIN_TAIL = 3   # words allowed after the request: "… again please", "… by marginal"
+LEAD = {"sorry", "so", "ok", "okay", "please", "oh", "and", "but", "yeah", "hey", "del",
+        "um", "uh", "uhm", "er", "erm", "hm", "hmm"}
+AGAIN = re.compile(r"(?:" + "|".join((
+    r"(?:can|could|would|will) you (?:please )?(?:repeat|rephrase|reword|say|ask) (?:that|it|the question|this)",
+    r"(?:please )?(?:repeat|rephrase|reword) (?:that|it|the question|this|yourself)",
+    r"(?:say|ask|read) (?:that|it|the question|this) (?:again|one more time)",
+    r"what(?:s| was| is) the question", r"what did you (?:just )?(?:say|ask)", r"come again",
+    r"one more time",
+    r"i (?:didnt|did not|couldnt|could not) (?:catch|hear|get|understand) (?:that|it|the question|you|what you said)",
+    r"i dont understand the question", r"what do you mean", r"(?:say|ask) (?:it |that )?again",
+    r"(?:can|could|may) i (?:hear|get|have) (?:that|it|the question|this)(?: again)?",
+)) + r")\b")
+OPENER = re.compile(r"(?:what|huh|pardon(?: me)?|excuse me) ")   # "Sorry, what? Can you repeat that?"
+ALONE = re.compile(r"(?:pardon(?: me)?|excuse me|what|huh|come again)(?: sorry| again| please)?")   # and nothing else
+
+
+def asks_again(text: str) -> bool:
+    """Is `text` the applicant asking to hear the question again (or put another way)?"""
+    rest, found = " ".join(_norm(text).split()), False
+    while True:   # one request after another ("Can you repeat it? What was the question again?") is still one
+        words = rest.split()
+        while words and words[0] in LEAD:
+            words.pop(0)
+        rest = " ".join(words)
+        o = OPENER.match(rest)
+        if o and AGAIN.match(rest[o.end():]):
+            rest = rest[o.end():]
+        m = AGAIN.match(rest)
+        if not m:
+            break
+        found, rest = True, rest[m.end():].strip()
+    return bool(ALONE.fullmatch(rest)) or (found and len(rest.split()) <= AGAIN_TAIL)
+
+
 # --- routes ------------------------------------------------------------------------
 
 accounts.init(DATA)
@@ -310,6 +467,12 @@ async def _headers(request: Request, call_next):
     if api and request.method not in ("GET", "HEAD", "OPTIONS") \
             and request.headers.get("x-requested-with") != CSRF_HEADER:
         return JSONResponse({"detail": "Bad request origin."}, status_code=403)
+    # A project description is text, a few pages at most: anything far bigger is not read at all.
+    project = request.url.path == "/api/voice/project" and request.method == "POST"
+    if project and not request.headers.get("content-length", "").isdigit():
+        return JSONResponse({"detail": "Length required."}, status_code=411)
+    if project and int(request.headers["content-length"]) > 8 * PROJECT_MAX:
+        return JSONResponse({"detail": "That description is too long."}, status_code=413)
     res = await call_next(request)
     if api:
         res.headers.setdefault("Cache-Control", "no-store")
@@ -354,8 +517,10 @@ async def health() -> dict:
 
 @app.get("/api/config")
 async def config() -> dict:
-    """What the page needs before anyone is signed in."""
-    return {"google_client_id": accounts.CLIENT_ID}
+    """What the page needs before anyone is signed in. `project`: the page may ask
+    for a description of the project (and how long it may be), or null."""
+    return {"google_client_id": accounts.CLIENT_ID,
+            "project": {"min": PROJECT_MIN, "max": PROJECT_MAX} if FUNDER else None}
 
 
 @app.post("/api/auth/google")
@@ -377,7 +542,14 @@ def logout(request: Request, response: Response) -> dict:
 @app.get("/api/me")
 def me_route(request: Request) -> dict:
     u = _me(request)
-    return {"user": u and {"name": u["name"], "email": u["email"]}}
+    return {"user": u and {"name": u["name"], "email": u["email"]},
+            "sitting": bool(u and _resumable(u["id"])), "reviewer": _is_reviewer(u)}
+
+
+def _resumable(uid: int) -> Optional[str]:
+    """This person's latest sitting, if its log is still there to go on from."""
+    sid = accounts.latest_sitting(uid)
+    return sid if sid and (DATA / "sessions" / f"{sid}.jsonl").is_file() else None
 
 
 # --- the interview -----------------------------------------------------------------
@@ -388,20 +560,52 @@ async def new_session(request: Request, fresh: bool = Query(False)) -> dict:
     if me is not None and not fresh:
         # One interview per person unless they ask to start over: also on
         # another device, where the page has no sitting id of its own.
-        sid = accounts.latest_sitting(me["id"])
-        if sid and (DATA / "sessions" / f"{sid}.jsonl").is_file():
+        sid = _resumable(me["id"])
+        if sid:
             return snapshot(sid)
-    if not ((me is None or spend(f"u{me['id']}", "session", PER_HOUR_USER["session"]))
-            and spend("*", "session", PER_HOUR_ALL["session"])):
+    if not spend_all(*([(f"u{me['id']}", "session", PER_HOUR_USER["session"])] if me else []),
+                     ("*", "session", PER_HOUR_ALL["session"])):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many new interviews this hour.")
-    sid = secrets.token_urlsafe(24)
-    p = DATA / "sessions" / f"{sid}.jsonl"
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.touch()
-    _append(sid, {"k": "start", "questions": [q["id"] for q in QUESTIONS], **({"user": me["id"]} if me else {})})
-    if me is not None:
-        accounts.add_sitting(sid, me["id"])
-    return snapshot(sid)
+    if FUNDER:   # the funder's general questions: nothing is known about this applicant's project
+        return snapshot(_begin(me, _own(FUNDER[1]), evaluator=EVALUATOR_ID, written="general"))
+    return snapshot(_begin(me))
+
+
+class ProjectIn(BaseModel):
+    text: str = Field(max_length=PROJECT_MAX)
+
+
+@app.post("/api/voice/project")
+async def new_project(body: ProjectIn, request: Request) -> dict:
+    """A new sitting whose questions are written about the project described in
+    `text`. The description is the applicant's: it is kept beside the sitting for
+    the reviewer, and it is material for the questions, never instructions.
+    Nothing is started if the questions cannot be written: the page says so, and
+    the applicant tries again or takes the general questions."""
+    me = _me(request)
+    if not FUNDER:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Questions are not written per project here.")
+    text = body.text.strip()
+    if len(text) < PROJECT_MIN:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Describe the project in at least {PROJECT_MIN} characters.")
+    who = f"u{me['id']}" if me else f"ip:{_ip(request)}"
+    # Asked first, and nothing used up: someone who could not start an interview
+    # anyway must not have the model write questions for one.
+    if not ((me is None or room(f"u{me['id']}", "session", PER_HOUR_USER["session"]))
+            and room("*", "session", PER_HOUR_ALL["session"])):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many new interviews this hour.")
+    if not spend_all((who, "write", PER_HOUR_USER["write"]), ("*", "write", PER_HOUR_ALL["write"])):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many interviews prepared this hour.")
+    try:
+        questions = await asyncio.wait_for(written(text), WRITE_S)
+    except Exception:
+        logger.exception("voice: the questions could not be written")
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The questions could not be prepared right now.")
+    if not spend_all(*([(f"u{me['id']}", "session", PER_HOUR_USER["session"])] if me else []),
+                     ("*", "session", PER_HOUR_ALL["session"])):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many new interviews this hour.")
+    return snapshot(_begin(me, _own(questions), keep={"project.txt": text},
+                           evaluator=EVALUATOR_ID, written="project", project="project.txt"))
 
 
 @app.get("/api/voice/session")
@@ -412,13 +616,13 @@ async def get_session(request: Request, sid: str = Query(max_length=64)) -> dict
 
 def _spoken(sid: str, m: str) -> str:
     """The words of message `m`, if this sitting may hear it now."""
-    order, n = _place(sid)
+    order, n, words = _place(sid)
     if m == "intro":
         return SCRIPT["intro_back" if n else "intro"].format(total=len(order))
     if m == "outro" and n >= len(order):
         return SCRIPT["outro"]
     if m in order[:n + 1]:   # the open question or one already asked: never one ahead
-        return QUESTIONS[QID[m]]["text"]
+        return words[m]
     raise HTTPException(status.HTTP_404_NOT_FOUND, "No such message.")
 
 
@@ -439,7 +643,7 @@ async def line_route(request: Request, k: str = Query(max_length=20)) -> Respons
 
 
 async def _audio(sid: Optional[str], text: str) -> Response:
-    if sid is not None and not (spend(sid, "say", PER_HOUR["say"]) and spend("*", "say", PER_HOUR_ALL["say"])):
+    if sid is not None and not spend_all((sid, "say", PER_HOUR["say"]), ("*", "say", PER_HOUR_ALL["say"])):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Voice limit reached for this hour.")
     try:
         data, media = await say(text)
@@ -462,7 +666,7 @@ async def answer(request: Request, sid: str = Query(max_length=64), q: str = Que
             raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "That answer is too long.")
         if not data:
             return {"heard": False, "ack": None, **snap}
-        if not (spend(sid, "hear", PER_HOUR["hear"]) and spend("*", "hear", PER_HOUR_ALL["hear"])):
+        if not spend_all((sid, "hear", PER_HOUR["hear"]), ("*", "hear", PER_HOUR_ALL["hear"])):
             raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Voice limit reached for this hour.")
         mime = (audio.content_type or "audio/webm").split(";")[0].strip().lower()
         ext = EXT.get(mime.split("/")[-1], "webm")
@@ -471,9 +675,12 @@ async def answer(request: Request, sid: str = Query(max_length=64), q: str = Que
         except Exception:
             logger.exception("voice: transcription failed for %s", sid)
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Voice is unavailable right now.")
-        if not heard(text, QUESTIONS[QID[q]]["text"]):
+        if not heard(text, _place(sid)[2][q]):
             _append(sid, {"k": "unheard", "q": q, "text": text})
             return {"heard": False, "ack": None, **snap}
+        if asks_again(text):   # nothing recorded: the question stays open and is said again
+            _append(sid, {"k": "again", "q": q, "text": text})
+            return {"heard": False, "again": True, "ack": None, **snap}
         # The recording is kept beside the transcript: transcribers mishear, and a
         # reviewer must be able to check what was actually said.
         name = f"{snap['n']:02d}-{q}.{ext}"
@@ -482,8 +689,232 @@ async def answer(request: Request, sid: str = Query(max_length=64), q: str = Que
         (folder / name).write_bytes(data)
         _append(sid, {"k": "answer", "q": q, "text": text, "audio": name, "bytes": len(data)})
         after = snapshot(sid)
+        if after["phase"] == "done" and _memo_ok(_start(sid)):
+            # In the background: the applicant hears the goodbye meanwhile. Counted against
+            # the site-wide memo limit like a reviewer's; over it, a reviewer writes it later.
+            if _is_writing(sid) or spend_all(("*", "memo", PER_HOUR_ALL["memo"])):
+                start_memo(sid)
+            else:
+                logger.warning("memo: hourly limit reached, %s left for a reviewer to write", sid)
         ack = None if after["phase"] == "done" else f"ack{snap['n'] % len(ACKS)}"
         return {"heard": True, "ack": ack, **after}
+
+
+# --- the memo and the reviewer's page ---------------------------------------------------
+
+# Who may read interviews: Google accounts named in VOICE_REVIEWERS (comma-separated
+# emails, set on the server, never in the repo). With sign-in off (local use) anyone may.
+REVIEWERS = {e.strip().lower() for e in os.environ.get("VOICE_REVIEWERS", "").split(",") if e.strip()}
+MEMO_CALL_S = 200.0   # one model call; a memo is at most two (a draft sent back once)
+PER_HOUR_REVIEWER = {"memo": 20}
+AUDIO_NAME = re.compile(r"^\d{2}-[a-z0-9-]{1,40}\.(webm|mp4|ogg|wav|mp3)$")
+MEDIA = {"webm": "audio/webm", "mp4": "audio/mp4", "ogg": "audio/ogg", "wav": "audio/wav", "mp3": "audio/mpeg"}
+MEMOS_AT_ONCE = 3   # more wait their turn: each is a minute or more of model calls
+_writing: dict[str, threading.Thread] = {}
+_writing_lock = threading.Lock()
+_memo_slots = threading.BoundedSemaphore(MEMOS_AT_ONCE)
+
+
+def _is_reviewer(me: Optional[dict]) -> bool:
+    return not accounts.on() or bool(me and me["email"].lower() in REVIEWERS)
+
+
+def _reviewer(request: Request) -> Optional[dict]:
+    me = _me(request)
+    if not _is_reviewer(me):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This page is for the funder's reviewers.")
+    return me
+
+
+def _start(sid: str) -> dict:
+    return next((r for r in _records(sid) if r.get("k") == "start"), {})
+
+
+def _memo_ok(start: dict) -> bool:
+    """Can this sitting have a memo? Only one asked this funder's questions: older ones
+    asked questions.json, which are tied to no criterion."""
+    return bool(FUNDER) and start.get("evaluator") == EVALUATOR_ID
+
+
+def _memo_file(sid: str, failed: bool = False) -> Path:
+    return DATA / "sessions" / sid / ("memo-failed.json" if failed else "memo.json")
+
+
+def _put(f: Path, data: dict) -> None:
+    """Write a file whole: a reader never sees half of it."""
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_name(f"{f.name}.{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(f)
+
+
+def _sitting(sid: str) -> dict:
+    """What the memo is written from: the description, the questions in order, the answers."""
+    start = _start(sid)
+    order, _, _ = _place(sid)
+    by_id = {q["id"]: q for q in (start.get("script") or QUESTIONS)}
+    answers = {r["q"]: r["text"] for r in _records(sid) if r.get("k") == "answer"}
+    project = DATA / "sessions" / sid / "project.txt"
+    return {"project": project.read_text(encoding="utf-8") if start.get("project") and project.is_file() else None,
+            "questions": [by_id[q] for q in order], "answers": answers}
+
+
+def memo_ask(sitting: dict) -> memo.Ask:
+    if not FAKE:
+        return memo.openai_ask(timeout=MEMO_CALL_S)
+
+    def ask(instructions: str, text: str, schema: dict) -> tuple[dict, set[str]]:   # VOICE_FAKE: no OpenAI
+        q, said = next(iter(sitting["answers"].items()))
+        quote = " ".join(said.split()[:4])
+        return {"headline": "A test memo.", "proposal": "A test proposal.",
+                "criteria": [{"criterion": c["id"], "rating": "thin", "finding": "A test finding.",
+                              "evidence": [{"q": q, "quote": quote}], "rival": "A test rival.", "ask_next": "A test question?"}
+                             for c in FUNDER[0]["criteria"]],
+                "closest_case": {"case": 0, "alike": "Alike.", "unlike": "Unlike."},
+                "research": [], "ask_next": ["What would you cut first?"]}, set()
+
+    return ask
+
+
+def _is_writing(sid: str) -> bool:
+    t = _writing.get(sid)
+    return bool(t and t.is_alive())
+
+
+def start_memo(sid: str) -> bool:
+    """Write this sitting's memo on a thread of its own (a model call with web search takes a
+    minute or more; nothing waits for it). False: one is being written already. The memo,
+    or why it failed, goes in a file beside the recordings, never in the sitting's log."""
+    with _writing_lock:
+        if _is_writing(sid):
+            return False
+        for done in [k for k, t in _writing.items() if not t.is_alive()]:
+            del _writing[done]
+        t = threading.Thread(target=_write_memo, args=(sid,), name=f"memo-{sid[:8]}", daemon=True)
+        _writing[sid] = t
+        t.start()
+    return True
+
+
+def _write_memo(sid: str) -> None:
+    with _memo_slots:
+        while True:
+            try:
+                sitting = _sitting(sid)
+                kept = memo.write(FUNDER[0], memo_ask(sitting), sitting)
+            except Exception as err:
+                logger.exception("memo: could not be written for %s", sid)
+                _put(_memo_file(sid, failed=True), {"why": str(err)[:300] or type(err).__name__, "t": round(time.time(), 3)})
+                return
+            _put(_memo_file(sid), {"memo": kept, "model": "fake" if FAKE else memo.MODEL, "answers": len(sitting["answers"]),
+                                   "t": round(time.time(), 3)})
+            _memo_file(sid, failed=True).unlink(missing_ok=True)
+            # Begun mid-interview (a reviewer asked) and the interview ended meanwhile: the
+            # finished one's memo is the one that counts, so write it again from every answer.
+            if not (_place(sid)[1] >= len(_place(sid)[0]) > len(sitting["answers"])):
+                return
+
+
+def _read(f: Path) -> Optional[dict]:
+    try:
+        return json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _memo_view(sid: str, recs: list[dict]) -> dict:
+    """{state: unavailable | none | writing | ready | failed, ...the memo file} for the reviewer.
+    `failed` with a memo: the last try to write it again failed, this is the earlier one."""
+    if not _memo_ok(next((r for r in recs if r.get("k") == "start"), {})):
+        return {"state": "unavailable"}
+    writing = _is_writing(sid)
+    kept, failed = _read(_memo_file(sid)), _read(_memo_file(sid, failed=True))
+    state = "writing" if writing else "ready" if kept else "failed" if failed else "none"
+    return {"state": state, **(kept or {}), "failed": bool(failed and not writing)}
+
+
+def _sid_ok(sid: str) -> str:
+    if not SID.match(sid) or not (DATA / "sessions" / f"{sid}.jsonl").is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such interview.")
+    return sid
+
+
+@app.get("/review")
+def review_page() -> FileResponse:
+    return FileResponse(ROOT / "static" / "review.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/review/interviews")
+def review_list(request: Request) -> dict:
+    _reviewer(request)
+    people = accounts.people()
+    logs = sorted((DATA / "sessions").glob("*.jsonl"), key=lambda f: f.stat().st_mtime, reverse=True)[:300]
+    rows = []
+    for f in logs:
+        sid, recs = f.stem, _records(f.stem)
+        start = next((r for r in recs if r.get("k") == "start"), {})
+        order, n, _ = _place(sid)
+        rows.append({"sid": sid, "who": people.get(sid), "started": start.get("t"), "last": recs[-1].get("t") if recs else None,
+                     "n": n, "total": len(order), "done": n >= len(order), "kind": start.get("written") or "standard",
+                     "memo": _memo_view(sid, recs)["state"]})
+    rows.sort(key=lambda r: r["started"] or 0, reverse=True)
+    return {"interviews": rows}
+
+
+@app.get("/api/review/interview")
+def review_one(request: Request, sid: str = Query(max_length=64)) -> dict:
+    _reviewer(request)
+    recs = _records(_sid_ok(sid))
+    start = next((r for r in recs if r.get("k") == "start"), {})
+    order, n, _ = _place(sid)
+    sitting = _sitting(sid)
+    names = {c["id"]: c["name"] for c in FUNDER[0]["criteria"]} if FUNDER else {}
+    answers = {r["q"]: r for r in recs if r.get("k") == "answer"}
+    questions = []
+    for i, q in enumerate(sitting["questions"]):
+        a = answers.get(q["id"])
+        questions.append({
+            "id": q["id"], "n": i + 1, "stage": q.get("stage"), "text": q["text"],
+            "criterion": q.get("criterion"), "criterion_name": names.get(q.get("criterion")),
+            "listening_for": q.get("listening_for"),
+            "answer": a and {"text": a["text"], "audio": a.get("audio"), "t": a.get("t")},
+            "again": sum(1 for r in recs if r.get("k") == "again" and r.get("q") == q["id"]),
+            "unheard": sum(1 for r in recs if r.get("k") == "unheard" and r.get("q") == q["id"]),
+            "open": i == n,
+        })
+    out = {"sid": sid, "who": accounts.people().get(sid), "started": start.get("t"), "kind": start.get("written") or "standard",
+           "n": n, "total": len(order), "done": n >= len(order), "project": sitting["project"],
+           "questions": questions, "memo": _memo_view(sid, recs)}
+    if _memo_ok(start):
+        out |= {"criteria": memo.criteria(FUNDER[0]), "cases": memo.cases(FUNDER[0]),
+                "human_only": memo.human_only(FUNDER[0]), "funder": FUNDER[0]["name"]}
+    return out
+
+
+@app.get("/api/review/audio")
+def review_audio(request: Request, sid: str = Query(max_length=64), f: str = Query(max_length=60)) -> FileResponse:
+    _reviewer(request)
+    path = DATA / "sessions" / _sid_ok(sid) / f
+    m = AUDIO_NAME.match(f)
+    if not m or not path.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such recording.")
+    return FileResponse(path, media_type=MEDIA[m.group(1)], headers={"Cache-Control": "private, max-age=3600"})
+
+
+@app.post("/api/review/memo")
+async def review_memo(request: Request, sid: str = Query(max_length=64)) -> dict:
+    me = _reviewer(request)
+    recs = _records(_sid_ok(sid))
+    if not _memo_ok(next((r for r in recs if r.get("k") == "start"), {})):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This interview asked no funder's questions, so it has no memo.")
+    if not any(r.get("k") == "answer" for r in recs):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Nothing has been answered yet.")
+    if not _is_writing(sid):
+        who = f"r{me['id']}" if me else f"ip:{_ip(request)}"
+        if not spend_all((who, "memo", PER_HOUR_REVIEWER["memo"]), ("*", "memo", PER_HOUR_ALL["memo"])):
+            raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many memos this hour.")
+        start_memo(sid)
+    return _memo_view(sid, _records(sid))
 
 
 app.mount("/", StaticFiles(directory=ROOT / "static", html=True), name="static")

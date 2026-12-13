@@ -1,0 +1,37 @@
+# Lint settings for the Python in this repo (voice/, scripts/). Nothing is built or
+# installed from this file. Run through scripts/check.sh.
+
+[tool.ruff]
+target-version = "py312"
+line-length = 130
+extend-exclude = ["grant-intelligence", "mockup", "research", "transcripts"]
+
+[tool.ruff.lint]
+# E/W style errors, F undefined and unused names, B likely bugs, UP outdated syntax,
+# ASYNC blocking calls inside async functions, S security.
+select = ["E", "F", "W", "B", "UP", "ASYNC", "S"]
+ignore = [
+  "UP007", "UP045",   # Optional[X] is the style the code uses
+]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's way of declaring a parameter is a call in the default.
+extend-immutable-calls = ["fastapi.Body", "fastapi.Depends", "fastapi.File", "fastapi.Form", "fastapi.Header", "fastapi.Query"]
+
+[tool.ruff.lint.per-file-ignores]
+"voice/tests/*" = [
+  "S101",   # tests assert
+  "E402",   # the environment is set before server.py is imported
+]
+# Findings that were already in the code on 2026-12-12, when linting was added. Each rule
+# is off for the whole of that file (so a new case of the same rule in it also passes),
+# and on everywhere else. Better: fix them, or mark the exact lines with `# noqa: <rule>`,
+# and delete the line here.
+"voice/server.py" = [
+  "B904",   # `raise HTTPException` inside `except` without `from`
+]
+"voice/accounts.py" = [
+  "B904",   # as above
+  "S110",   # google_key(): a failed fetch of Google's keys is swallowed without a log line
+  "S310",   # google_key(): urlopen on GOOGLE_CERTS_URL, which comes from the environment
+]

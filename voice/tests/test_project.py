@@ -1,0 +1,385 @@
+"""server.py with a funder (VOICE_EVALUATOR=ltff): sittings that ask questions of their own.
+Without OpenAI (VOICE_FAKE=1) and in a throwaway data folder.
+
+    voice/.venv/bin/python voice/tests/test_project.py
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+for name in ("GOOGLE_CLIENT_ID", "GOOGLE_CERTS_URL", "VOICE_COOKIE_SECURE"):
+    os.environ.pop(name, None)   # sign-in off: test_server.py covers it
+os.environ["VOICE_FAKE"] = "1"
+os.environ["VOICE_EVALUATOR"] = "ltff"
+os.environ["VOICE_DATA"] = tempfile.mkdtemp(prefix="voice-test-")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+import server  # noqa: E402
+
+WRITE = {"X-Requested-With": "del-voice"}
+c = TestClient(server.app, headers=WRITE)
+WAV = server._tone(0.2)
+assert server.FUNDER, "run this file on its own: server.py reads VOICE_EVALUATOR once, when it is first imported"
+EV, GENERAL = server.FUNDER
+N = len(EV["criteria"])
+IDS = ["warmup", *[f"q{i:02d}" for i in range(1, N + 1)], "anything-else"]
+PROJECT = ("I want to find out whether a model that is deliberately underperforming on an evaluation can be "
+           "told apart from one that is honestly weak, using only its outputs. I will build password-locked "
+           "models as ground truth and test two detectors on them. Six months, $48,000.")
+
+
+def answer(sid: str, q: str):
+    return c.post(f"/api/voice/answer?sid={sid}&q={q}", files={"audio": ("answer.wav", WAV, "audio/wav")})
+
+
+def stand_in(fn):
+    """Run with `fn` in place of the model that writes the questions."""
+    class With:
+        def __enter__(self):
+            self.real, server.written = server.written, fn
+
+        def __exit__(self, *exc):
+            server.written = self.real
+    return With()
+
+
+def about_my_project():
+    """What the model would write: one question per criterion, in its own words and under its own names."""
+    return [{"id": f"probe-{c['id']}", "stage": "Your project", "criterion": c["id"],
+             "text": f"What did you decide about the {c['id']} side of the password-locked models?",
+             "listening_for": "A specific decision, or only generalities."} for c in EV["criteria"]]
+
+
+def fresh_limits():
+    server._spent.clear()
+
+
+def test_the_page_is_told_it_may_ask_for_the_project():
+    limits = {"min": server.PROJECT_MIN, "max": server.PROJECT_MAX}
+    assert c.get("/api/config").json() == {"google_client_id": "", "project": limits}
+
+
+def test_the_shipped_general_questions_ask_every_criterion_once():
+    assert sorted(q["criterion"] for q in GENERAL) == sorted(c["id"] for c in EV["criteria"])
+    assert server.question_writer.check(GENERAL, EV) == []
+
+
+def test_a_sitting_without_a_project_asks_the_funders_general_questions():
+    fresh_limits()
+    s = c.post("/api/voice/session").json()
+    sid = s["sid"]
+    assert s == {"sid": sid, "phase": "question", "q": "warmup", "n": 0, "total": N + 2}
+    start = server._records(sid)[0]
+    assert start["questions"] == IDS and start["evaluator"] == "ltff" and start["written"] == "general"
+    assert [q["text"] for q in start["script"][1:-1]] == [q["text"] for q in GENERAL]
+    assert {q["criterion"] for q in start["script"][1:-1]} == {c["id"] for c in EV["criteria"]}   # kept for the memo
+    for i, q in enumerate(IDS):
+        assert c.get(f"/api/voice/say?sid={sid}&m={q}").status_code == 200
+        r = answer(sid, q).json()
+        assert r["heard"] is True and r["n"] == i + 1 and r["q"] == (IDS[i + 1] if i + 1 < len(IDS) else None)
+    assert c.get(f"/api/voice/session?sid={sid}").json()["phase"] == "done"
+    assert [r["q"] for r in server._records(sid) if r["k"] == "answer"] == IDS
+
+
+def test_a_project_gets_questions_written_about_it():
+    fresh_limits()
+    seen = []
+
+    async def model(project):
+        seen.append(project)
+        return about_my_project()
+
+    with stand_in(model):
+        r = c.post("/api/voice/project", json={"text": f"  {PROJECT}\n"})
+    assert r.status_code == 200, r.text
+    s = r.json()
+    sid = s["sid"]
+    assert seen == [PROJECT]   # the model is given the description, trimmed
+    assert s == {"sid": sid, "phase": "question", "q": "warmup", "n": 0, "total": N + 2}
+    start = server._records(sid)[0]
+    assert start["questions"] == IDS and start["written"] == "project" and start["project"] == "project.txt"
+    assert (server.DATA / "sessions" / sid / "project.txt").read_text(encoding="utf-8") == PROJECT   # for the reviewer
+    asked = {q["id"]: q for q in start["script"]}
+    assert asked["q01"]["name"] == f"probe-{EV['criteria'][0]['id']}" and asked["q01"]["listening_for"]
+    # Del says this sitting's own words, and never one ahead.
+    order, n, words = server._place(sid)
+    assert order == IDS and n == 0 and words["q01"] == about_my_project()[0]["text"]
+    assert server._spoken(sid, "warmup") == server.QUESTIONS[0]["text"]
+    assert server._spoken(sid, "intro") == server.SCRIPT["intro"].format(total=N + 2)   # Del counts this sitting's questions
+    assert c.get(f"/api/voice/say?sid={sid}&m=q01").status_code == 404
+    assert answer(sid, "warmup").json()["q"] == "q01"
+    assert server._spoken(sid, "q01") == about_my_project()[0]["text"]
+
+
+def test_nothing_about_what_a_question_tests_reaches_the_page():
+    fresh_limits()
+
+    async def model(project):
+        return about_my_project()
+
+    with stand_in(model):
+        s = c.post("/api/voice/project", json={"text": PROJECT}).json()
+    replies = [s, c.get(f"/api/voice/session?sid={s['sid']}").json(), answer(s["sid"], "warmup").json()]
+    for reply in replies:
+        text = json.dumps(reply)
+        assert "probe-" not in text and "listening" not in text and "criterion" not in text and "decide" not in text
+        for crit in EV["criteria"]:
+            assert crit["id"] not in text, crit["id"]   # the ids the page sees are q01 …, not the writer's names
+
+
+def test_a_description_that_is_too_short_or_too_long_starts_nothing():
+    fresh_limits()
+    before = len(list((server.DATA / "sessions").glob("*.jsonl")))
+    assert c.post("/api/voice/project", json={"text": "A grant."}).status_code == 422
+    assert c.post("/api/voice/project", json={"text": " " * 500}).status_code == 422
+    assert c.post("/api/voice/project", json={"text": "x" * (server.PROJECT_MAX + 1)}).status_code == 422
+    assert c.post("/api/voice/project", json={}).status_code == 422
+    assert c.post("/api/voice/project", content=b"x" * (8 * server.PROJECT_MAX + 1),
+                  headers={"Content-Type": "application/json"}).status_code == 413
+    bare = TestClient(server.app)   # no X-Requested-With: another site's page
+    assert bare.post("/api/voice/project", json={"text": PROJECT}).status_code == 403
+    assert len(list((server.DATA / "sessions").glob("*.jsonl"))) == before
+
+
+def test_questions_that_cannot_be_written_start_nothing_and_say_so():
+    fresh_limits()
+    before = len(list((server.DATA / "sessions").glob("*.jsonl")))
+
+    async def broken(project):
+        raise server.question_writer.Unusable("the model's questions failed the checks twice")
+
+    async def slow(project):
+        await asyncio.sleep(5)
+
+    with stand_in(broken):
+        r = c.post("/api/voice/project", json={"text": PROJECT})
+    assert r.status_code == 503 and "checks" not in r.text   # the reason is logged, not shown
+    real, server.WRITE_S = server.WRITE_S, 0.05
+    try:
+        with stand_in(slow):
+            assert c.post("/api/voice/project", json={"text": PROJECT}).status_code == 503
+    finally:
+        server.WRITE_S = real
+    assert len(list((server.DATA / "sessions").glob("*.jsonl"))) == before
+
+
+def test_someone_who_may_not_start_an_interview_does_not_get_questions_written():
+    fresh_limits()
+    calls = []
+
+    async def model(project):
+        calls.append(1)
+        return about_my_project()
+
+    for _ in range(server.PER_HOUR_ALL["session"]):   # the hour's new interviews, all used
+        assert server.spend("*", "session", server.PER_HOUR_ALL["session"])
+    with stand_in(model):
+        assert c.post("/api/voice/project", json={"text": PROJECT}).status_code == 429
+    assert calls == [] and server.room("*", "write", 1)   # the model was not called, and no writing was used up
+    fresh_limits()
+    assert server.room("x", "session", 1) and server.spend("x", "session", 1) and not server.room("x", "session", 1)
+    fresh_limits()
+
+
+def test_the_description_is_on_disk_before_the_sitting_is_anyones():
+    fresh_limits()
+    real = server.accounts.add_sitting
+    seen = []
+
+    def spy(sid, uid):
+        seen.append((server.DATA / "sessions" / sid / "project.txt").read_text(encoding="utf-8"))
+        seen.append(server._records(sid)[0]["written"])
+
+    server.accounts.add_sitting = spy
+    try:
+        sid = server._begin({"id": 7}, server._own(about_my_project()), keep={"project.txt": PROJECT}, written="project")
+    finally:
+        server.accounts.add_sitting = real
+    assert seen == [PROJECT, "project"] and server._records(sid)[0]["user"] == 7
+
+
+def test_writing_is_limited_per_hour():
+    fresh_limits()
+    calls = []
+
+    async def model(project):
+        calls.append(1)
+        raise RuntimeError("down")
+
+    with stand_in(model):
+        limit = server.PER_HOUR_USER["write"]
+        codes = [c.post("/api/voice/project", json={"text": PROJECT}).status_code for _ in range(limit + 2)]
+    assert codes == [503] * limit + [429, 429]
+    assert len(calls) == limit   # past the limit the model is not called
+    fresh_limits()
+
+
+def test_a_sitting_begun_before_questions_were_written_still_runs_on_questions_json():
+    fresh_limits()
+    sid = server._begin(None)   # as sittings were logged before: ids only, no questions of its own
+    old = [q["id"] for q in server.QUESTIONS]
+    assert "script" not in server._records(sid)[0]
+    where = c.get(f"/api/voice/session?sid={sid}").json()
+    assert where == {"sid": sid, "phase": "question", "q": old[0], "n": 0, "total": len(old)}
+    assert answer(sid, old[0]).json()["q"] == old[1]
+    assert server._spoken(sid, old[1]) == server.QUESTIONS[1]["text"]
+
+
+def test_a_funder_that_cannot_be_served_stops_the_server_from_starting():
+    real = server.EVALUATOR_ID
+    try:
+        for name in ("../ltff", "no-such-funder"):
+            server.EVALUATOR_ID = name
+            try:
+                server._funder()
+            except (RuntimeError, OSError, server.question_writer.Unusable):
+                continue
+            raise AssertionError(f"{name!r} was accepted")
+        server.EVALUATOR_ID = ""
+        assert server._funder() is None
+    finally:
+        server.EVALUATOR_ID = real
+
+
+def wait_for(cond, seconds=10.0):
+    end = time.time() + seconds
+    while time.time() < end:
+        if cond():
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def test_the_memo_is_written_when_the_interview_ends_and_reviewers_see_it():
+    fresh_limits()
+    sid = c.post("/api/voice/session").json()["sid"]
+    for q in IDS[:2]:
+        answer(sid, q)
+    one = c.get(f"/api/review/interview?sid={sid}").json()   # live: answers as they land
+    assert one["memo"]["state"] == "none" and one["n"] == 2 and not one["done"]
+    assert [q["criterion"] for q in one["questions"][1:-1]] == [q["criterion"] for q in GENERAL]
+    assert one["questions"][1]["criterion_name"] and one["questions"][1]["listening_for"]
+    assert len(one["criteria"]) == N and one["cases"] and one["human_only"]
+    for q in IDS[2:]:
+        answer(sid, q)
+    assert wait_for(lambda: server._memo_file(sid).is_file()), "the memo was not written"
+    one = c.get(f"/api/review/interview?sid={sid}").json()
+    assert one["done"] and one["memo"]["state"] == "ready" and one["memo"]["answers"] == len(IDS)
+    assert [x["criterion"] for x in one["memo"]["memo"]["criteria"]] == [x["id"] for x in EV["criteria"]]
+    row = next(x for x in c.get("/api/review/interviews").json()["interviews"] if x["sid"] == sid)
+    assert row["memo"] == "ready" and row["done"] and row["kind"] == "general"
+    assert not any(r["k"].startswith("memo") for r in server._records(sid))   # the log is the interview's alone
+    # Written again on request; one at a time.
+    real = server.memo.write
+    gate = threading.Event()
+
+    def slow(*a):
+        gate.wait(5)
+        return real(*a)
+
+    server.memo.write = slow
+    try:
+        assert c.post(f"/api/review/memo?sid={sid}").json()["state"] == "writing"
+        assert c.post(f"/api/review/memo?sid={sid}").json()["state"] == "writing"
+        assert server.start_memo(sid) is False
+    finally:
+        gate.set()
+        server.memo.write = real
+    assert wait_for(lambda: not server._is_writing(sid))
+
+
+def test_a_memo_that_fails_says_so_and_keeps_the_earlier_one():
+    fresh_limits()
+    sid = c.post("/api/voice/session").json()["sid"]
+    real = server.memo.write
+
+    def broken(*a):
+        raise server.question_writer.Unusable("the memo failed the checks twice")
+
+    server.memo.write = broken
+    try:
+        for q in IDS:
+            answer(sid, q)
+        assert wait_for(lambda: server._memo_file(sid, failed=True).is_file())
+        assert wait_for(lambda: c.get(f"/api/review/interview?sid={sid}").json()["memo"]["state"] == "failed")
+    finally:
+        server.memo.write = real
+    c.post(f"/api/review/memo?sid={sid}")
+    assert wait_for(lambda: c.get(f"/api/review/interview?sid={sid}").json()["memo"]["state"] == "ready")
+    assert not server._memo_file(sid, failed=True).exists()
+    server.memo.write = broken
+    try:
+        c.post(f"/api/review/memo?sid={sid}")
+        assert wait_for(lambda: server._memo_file(sid, failed=True).is_file() and not server._is_writing(sid))
+        m = c.get(f"/api/review/interview?sid={sid}").json()["memo"]
+        assert m["state"] == "ready" and m["failed"] is True   # the earlier memo, marked
+    finally:
+        server.memo.write = real
+
+
+def test_a_memo_begun_mid_interview_is_written_again_once_it_ends():
+    fresh_limits()
+    sid = c.post("/api/voice/session").json()["sid"]
+    answer(sid, IDS[0])
+    real = server.memo.write
+    gate, sizes = threading.Event(), []
+
+    def slow(ev, ask, sitting):
+        sizes.append(len(sitting["answers"]))
+        if len(sizes) == 1:
+            gate.wait(5)
+        return real(ev, ask, sitting)
+
+    server.memo.write = slow
+    try:
+        assert c.post(f"/api/review/memo?sid={sid}").json()["state"] == "writing"
+        for q in IDS[1:]:
+            answer(sid, q)   # the last one cannot start a second writer
+        gate.set()
+        assert wait_for(lambda: not server._is_writing(sid))
+    finally:
+        server.memo.write = real
+    assert sizes == [1, len(IDS)]
+    assert c.get(f"/api/review/interview?sid={sid}").json()["memo"]["answers"] == len(IDS)
+
+
+def test_memos_are_limited_per_hour():
+    fresh_limits()
+    sid = c.post("/api/voice/session").json()["sid"]
+    answer(sid, IDS[0])
+    real = server.memo.write
+    server.memo.write = lambda *a: real(*a)
+    try:
+        for _ in range(server.PER_HOUR_REVIEWER["memo"]):
+            assert c.post(f"/api/review/memo?sid={sid}").status_code == 200
+            assert wait_for(lambda: not server._is_writing(sid))
+        assert c.post(f"/api/review/memo?sid={sid}").status_code == 429
+        server._spent.clear()
+        for _ in range(server.PER_HOUR_ALL["memo"]):   # the site-wide limit stops the automatic ones too
+            assert server.spend("*", "memo", server.PER_HOUR_ALL["memo"])
+        done = c.post("/api/voice/session").json()["sid"]
+        for q in IDS:
+            answer(done, q)
+        assert not server._is_writing(done) and not server._memo_file(done).exists()
+        assert c.get(f"/api/review/interview?sid={done}").json()["memo"]["state"] == "none"   # a reviewer can write it
+    finally:
+        server.memo.write = real
+    fresh_limits()
+
+
+if __name__ == "__main__":
+    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
+    for name, fn in tests:
+        fn()
+        print("ok  ", name)
+    print(f"{len(tests)} passed")

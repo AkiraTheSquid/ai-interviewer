@@ -1,0 +1,35 @@
+# Runs scripts/check.sh on every push to main and on every pull request.
+# The same command works on a laptop; this is only the place it runs without being asked.
+# No secrets are used: the voice tests run with VOICE_FAKE=1 (no OpenAI).
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: voice/requirements.txt
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install the voice server's requirements
+        run: python -m pip install -r voice/requirements.txt
+      - name: Check
+        run: bash scripts/check.sh   # through bash, so it runs even if the file's executable bit is lost

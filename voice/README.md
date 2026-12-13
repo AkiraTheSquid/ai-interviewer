@@ -80,6 +80,58 @@ First time on the box (done 2026-12-12): `deploy/deploy.sh --setup`, then in
 then `deploy/deploy.sh` once more for the outside check. The AIS-Match containers that
 had the address before are stopped, not removed; their data is in `~/ais-match`.
 
+## The questions
+
+Without `VOICE_EVALUATOR` every interview asks `questions.json`, in order. With it
+(`VOICE_EVALUATOR=ltff`, as `deploy/compose.yml` sets it) the questions come from a funder:
+
+- `evaluators/ltff.json` is what one funder has said in public that it looks for: 8 criteria,
+  each with the funder's own words and the link, plus what an interview cannot test. Built
+  from public posts; not written or endorsed by the fund.
+- `question_writer.py` has a model write one spoken question per criterion, then checks the
+  result itself (every criterion asked once, the funder and the criterion never named, short
+  enough to say). A draft that fails goes back once; a second failure is an error.
+- Before a new interview the page asks for a description of the project ("Your project").
+  `POST /api/voice/project` writes the questions about that project (10 to 30 s) and starts
+  the interview on them. Skipped, the interview asks the general set
+  (`evaluators/ltff.questions.json`, written once the same way).
+- Either way Del opens with his own first question and closes with his own last one.
+- What each question tests and what to listen for are kept in the sitting's log for the
+  memo. The page gets neither, and the ids it sees are `q01` … .
+
+Try the writer alone: `.venv/bin/python question_writer.py evaluators/ltff.json --proposal my-project.txt`.
+
+What the checks cannot see: a question that gives its criterion away in other words. Read a
+new general set before shipping it.
+
+## The memo and the reviewer's page
+
+When a funder's interview ends, `memo.py` writes a memo in the background (`gpt-6.2-sol`
+with web search, about a minute). For each of the funder's criteria it gives a rating
+(clear / thin / missing / contradicted), what the answers showed, the applicant's own words
+as evidence, another way to read them, and what a person should ask next. It also gives the
+closest of the funder's published borderline cases and what the web search found about
+neighbouring work. There is no score and no fund / don't-fund line: the funder says its
+own scoring "lacks precision except at levels close to the funding threshold".
+
+Code checks every memo before a reviewer sees it, and sends a failing draft back once:
+
+- every criterion rated exactly once;
+- every quote word for word in the answer it names (case and punctuation aside), at least
+  three words long;
+- any rating but *missing* has a quote;
+- a web finding is kept only if its link is one the search actually returned. Others are
+  dropped, and the memo says how many.
+
+**Who reads it:** `/review`, for the Google accounts listed in `VOICE_REVIEWERS` on the box
+(comma-separated, never in the repo). With sign-in off (local use) anyone may. Reviewers
+see every interview, live as answers land or finished, each answer's transcript and
+recording, and the memo held beside them; *Q3* in the memo jumps to that answer. A reviewer
+can write a memo early from the answers so far, or write it again. Memos are limited per
+hour (`PER_HOUR_REVIEWER`, `PER_HOUR_ALL`), at most three are written at once, and a memo
+begun mid-interview is written again from every answer once the interview ends. The memo
+lives in `data/sessions/<id>/memo.json` (or `memo-failed.json`), never in the log.
+
 ## What the applicant does
 
 | When | Orb | Tap on the orb |
@@ -107,14 +159,21 @@ had the address before are stopped, not removed; their data is in `~/ais-match`.
 |---|---|
 | `server.py` | FastAPI: the sitting (an append-only log), text-to-speech, transcription, limits, and the static page |
 | `accounts.py` | Google sign-in, sessions, whose sitting is whose (one small SQLite file) |
-| `static/app.js`, `app.css` | the page around the orb: the sign-in screen, the name and "Sign out" |
+| `static/app.js`, `app.css` | the page around the orb: the sign-in screen, "Your project", the name, "New interview" and "Sign out" |
+| `question_writer.py` | an evaluator file → the questions, written by a model and checked |
+| `memo.py` | one interview → the reviewer's memo, written by a model with web search and checked |
+| `static/review.html`, `review.js`, `review.css` | the reviewer's page (`/review`): every interview, and one with its memo |
+| `evaluators/ltff.json`, `ltff.questions.json` | the funder's criteria in its own words; the general questions written from them |
 | `Dockerfile`, `../deploy/` | the image and how it gets to the box |
 | `questions.json` | the script: intro, outro, acknowledgements, fixed lines, the questions in order |
 | `static/voice.js` | the loop, the microphone, cutting in, the orb |
 | `static/voice.css` | the orb screen; Delta Drills' tokens, light and dark |
 | `tests/test_server.py` | the server without OpenAI: `.venv/bin/python tests/test_server.py` |
+| `tests/test_project.py` | the server with a funder: sittings with questions of their own |
+| `tests/test_question_writer.py` | the question writer with a stand-in model |
+| `tests/test_memo.py` | the memo's checks |
 | `tests/orb.test.cjs` | the page in headless Chrome with a fake microphone: `node tests/orb.test.cjs` (needs `playwright-core` and Google Chrome) |
-| `data/` (gitignored) | `accounts.db`, `sessions/<id>.jsonl` (the log), `sessions/<id>/NN-<question>.webm` (the recordings), `tts/` (voiced lines, cached) |
+| `data/` (gitignored) | `accounts.db`, `sessions/<id>.jsonl` (the log, with the sitting's own questions), `sessions/<id>/NN-<question>.webm` (the recordings), `sessions/<id>/project.txt` (the applicant's description), `sessions/<id>/memo.json` (the memo), `tts/` (voiced lines, cached) |
 
 ## Rules it keeps
 
@@ -124,7 +183,8 @@ had the address before are stopped, not removed; their data is in `~/ais-match`.
   ahead.
 - **The log is the state.** Where a sitting stands is replayed from its JSONL log. A
   sitting keeps the question order it started with, so editing `questions.json` never moves
-  one that is under way (a question removed from the script is dropped from it).
+  one that is under way (a question removed from the script is dropped from it). A sitting
+  with questions of its own carries their words in its log, and nothing moves it.
 - **The recording is kept beside the transcript**, because transcribers mishear (see
   `PLAN.md`) and a reviewer must be able to check.
 - **Not an answer:** silence, "um", or the transcriber handing back its own prompt or Del's
@@ -135,14 +195,17 @@ had the address before are stopped, not removed; their data is in `~/ais-match`.
 
 ## Not there yet
 
-- **Nobody can read the answers yet except on the box.** There is no evaluator screen: the
-  transcripts and recordings are files under `~/ai-interviewer/data/sessions/`.
+- **Every reviewer sees every interview.** There is one funder and one list of reviewers;
+  nothing yet splits interviews by funder or round.
 - **No way for a person to delete their account or their recordings** from the page.
 - **One server process only.** The log, the locks and the hourly counts live in one
   process; several workers would each allow the full limits and could both accept an answer
   to the same question. Move the state to a database before running more than one.
-- **No follow-up questions and no scoring.** The questions are the nine scripted ones from
-  the mockup. The transcript is stored; nothing reads it yet.
+- **No follow-up questions yet** (`docs/spec-follow-ups.md`, pass 1). The memo reads the
+  answers only after the interview, and is not seen by the applicant.
+- **An old interview's memo uses the funder's criteria as they are now.** The sitting keeps
+  its questions, not a copy of the criteria; change a criterion's id and older interviews
+  lose that row of the memo.
 - **Pausing mid-answer drops that partial answer**; the question is asked again.
 - Not tried on a real phone. Delta Drills' notes apply: an open microphone can make the
   phone play Del a little quieter.

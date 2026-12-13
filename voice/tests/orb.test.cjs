@@ -10,7 +10,14 @@
    talking over Del cuts in.
    Run C (sign-in on, this test playing Google): the sign-in screen, a refused
    credential, signing in, an answer, another person cannot reach the sitting,
-   signing out, and the same sitting again after signing back in. */
+   signing out, and the same sitting again after signing back in.
+   Run D (sign-in on, and a funder: VOICE_EVALUATOR=ltff): "Your project" before
+   the orb, a description that is too short, one the server cannot prepare, one
+   it can (the orb then opens on that sitting and asks its first question), no
+   project asked for on coming back, and "New interview" → skip → the general
+   questions in a sitting of their own.
+   Run E (the first thing said is "What was the question?"): Del says the
+   question again, nothing is recorded, and the next answer counts. */
 const { spawn } = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -43,7 +50,7 @@ async function server(env) {
   const port = await freePort();
   const data = fs.mkdtempSync(path.join(TMP, "data-"));
   const proc = spawn(path.join(VOICE, ".venv/bin/python"), [path.join(VOICE, "server.py")],
-    { env: { ...process.env, GOOGLE_CLIENT_ID: "", GOOGLE_CERTS_URL: "", VOICE_FAKE: "1", VOICE_DATA: data, VOICE_PORT: String(port), ...env }, stdio: ["ignore", "ignore", "pipe"] });
+    { env: { ...process.env, GOOGLE_CLIENT_ID: "", GOOGLE_CERTS_URL: "", VOICE_EVALUATOR: "", VOICE_FAKE: "1", VOICE_DATA: data, VOICE_PORT: String(port), ...env }, stdio: ["ignore", "ignore", "pipe"] });
   let err = "";
   proc.stderr.on("data", (d) => { err += d; });
   const base = `http://127.0.0.1:${port}`;
@@ -319,11 +326,106 @@ async function runC() {
   } finally { await b.close(); srv.stop(); }
 }
 
+async function runD() {
+  const g = google();
+  const srv = await server({ ...g.env, VOICE_EVALUATOR: "ltff" });
+  const { b, page, errors } = await browser(wav(path.join(TMP, "once-d.wav"), 1.2, 30) + "%noloop");
+  const posts = [];
+  page.on("request", (r) => { if (r.method() === "POST" && new URL(r.url()).pathname.startsWith("/api/voice/")) posts.push(new URL(r.url()).pathname); });
+  const start = (sid) => JSON.parse(fs.readFileSync(path.join(srv.data, "sessions", sid + ".jsonl"), "utf8").split("\n")[0]);
+  const sidNow = () => page.evaluate(() => localStorage.getItem("del_voice_sid"));
+  const PROJECT = "I want to find out whether a model that is deliberately underperforming on an evaluation can be told apart "
+    + "from one that is honestly weak, using only its outputs. I will build password-locked models as ground truth. Six months.";
+  try {
+    await g.install(page);
+    await page.goto(srv.base + "/");
+    await g.press(page, g.credential({ sub: "sub-d", email: "dee@example.org", name: "Dee Four" }));
+    await page.waitForSelector(".pj");
+    ok(await page.locator(".vm").count() === 0 && posts.length === 0, "D: signed in with no interview yet = Your project, no orb, nothing started");
+    ok(await page.isHidden(".who-new") && await page.locator(".pj-back").count() === 0, "D: nothing to go back to or start over yet");
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "project-390x700.png") });
+
+    await page.fill(".pj-text", "A grant for my research.");
+    await page.click(".pj-go");
+    ok((await page.textContent(".si-err")).includes("a little more") && posts.length === 0, "D: too short says so, and is not sent");
+
+    await page.fill(".pj-text", PROJECT);
+    await page.route("**/api/voice/project", (r) => r.fulfill({ status: 503, contentType: "application/json", body: '{"detail":"x"}' }), { times: 1 });
+    await page.click(".pj-go");
+    await page.waitForFunction(() => document.querySelector(".si-err").textContent.includes("couldn't prepare"));
+    ok(await page.isEnabled(".pj-go") && await page.inputValue(".pj-text") === PROJECT && !(await sidNow()),
+       "D: questions that cannot be prepared: said so, the text is kept, nothing started");
+
+    await page.click(".pj-go");
+    await page.waitForSelector(".vm");
+    const sid = await sidNow();
+    const first = start(sid);
+    ok(await page.locator(".pj").count() === 0 && await state(page) === "ready", "D: prepared = the orb, ready");
+    ok(first.written === "project" && first.questions.length === 10 && first.questions[1] === "q01", "D: the sitting has questions of its own");
+    ok(fs.readFileSync(path.join(srv.data, "sessions", sid, "project.txt"), "utf8") === PROJECT, "D: the description is kept with the sitting");
+    ok(await page.isVisible(".who-new") && await page.isVisible(".who-out"), "D: New interview is offered beside Sign out, now that there is one");
+    await orb(page);
+    await until(page, "listening");
+    ok(await sidNow() === sid && posts.filter((x) => x === "/api/voice/session").length === 0, "D: the orb did not start another sitting");
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "project-orb-390x700.png") });
+
+    await page.reload();
+    await page.waitForSelector(".vm");
+    ok(await page.locator(".pj").count() === 0 && await sidNow() === sid, "D: coming back = the orb on my interview, no project asked for");
+    await page.click(".who-new");
+    await page.waitForSelector(".pj");
+    ok(new URL(page.url()).searchParams.has("new") && await page.locator(".pj-back").count() === 1 && await sidNow() === sid,
+       "D: New interview = Your project again, with a way back, the old sitting untouched");
+    ok(await page.isHidden(".who-new"), "D: and no New interview button on Your project itself");
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "project-new-390x700.png") });
+    await page.click(".pj-skip");
+    await page.waitForSelector(".vm");
+    await orb(page);
+    await until(page, "listening");
+    const sid2 = await sidNow();
+    ok(sid2 && sid2 !== sid && start(sid2).written === "general" && start(sid2).questions.length === 10,
+       "D: skipped = a new sitting on the funder's general questions");
+    ok(!new URL(page.url()).searchParams.has("new"), "D: the address no longer asks for a new one");
+    ok(errors.length === 0, "D: no page errors " + errors.join(" | "));
+  } finally { await b.close(); srv.stop(); }
+}
+
+async function runE() {
+  const srv = await server({ VOICE_FAKE_TEXT: "What was the question?|This is a test answer." });
+  const { b, page, errors } = await browser(wav(path.join(TMP, "once-e.wav"), 1.2, 0.3) + "%noloop");
+  const lines = [];
+  page.on("request", (r) => { const u = new URL(r.url()); if (u.pathname.endsWith("/line")) lines.push(u.searchParams.get("k")); });
+  try {
+    await page.goto(srv.base + "/");
+    await orb(page);
+    await until(page, "listening");
+    await page.waitForFunction(() => DelVoice.state() !== "listening", null, { timeout: 15000 });
+    await until(page, "listening");
+    ok(lines.includes("repeat") && !lines.includes("again"), "E: asked again → Del says it again, not 'didn't catch that'");
+    ok(!lines.some((k) => /^ack/.test(k)), "E: no 'thanks' for a request to repeat");
+    const s = await n(srv, page);
+    ok(s.n === 0 && s.q === "warmup", "E: nothing recorded, the same question still open");
+    const spoke = await page.evaluate(() => __t.states.filter((x) => x.s === "speaking").length);
+    ok(spoke >= 2, "E: Del spoke again before listening");
+    await sleep(500);
+    await orb(page);   // a tap: this answer is the real one
+    await page.waitForFunction(() => DelVoice.state() !== "listening", null, { timeout: 8000 });
+    await until(page, "listening");
+    ok((await n(srv, page)).n === 1, "E: the next answer counts");
+    ok(errors.length === 0, "E: no page errors " + errors.join(" | "));
+  } finally {
+    await b.close();
+    srv.stop();
+  }
+}
+
 (async () => {
   try {
     await runA();
     await runB();
     await runC();
+    await runD();
+    await runE();
     console.log(`${checks} checks passed`);
   } catch (e) {
     console.error(String(e.stack || e));

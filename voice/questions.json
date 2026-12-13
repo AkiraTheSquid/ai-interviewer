@@ -6,6 +6,7 @@
   "acks": ["Thanks.", "Got it.", "Okay.", "Noted.", "Understood.", "Thanks, I have that.", "Okay, moving on.", "Got it, thank you."],
   "lines": {
     "again": "Sorry, I didn't catch that. Go ahead whenever you're ready.",
+    "repeat": "Of course. Here it is again.",
     "trouble": "I'm having trouble on my end. Tap the circle to try again.",
     "busy": "Voice is busy right now. Try again in a little while."
   },

@@ -1,9 +1,14 @@
-/* The page around the orb: who is signed in.
+/* The page around the orb: who is signed in, and the applicant's project.
 
    Sign-in is with Google only (ported from the AIS-Match app). Google's own
    script draws the button and hands back a signed credential; the server
    checks it and sets a session cookie. When the server has no Google client
-   set (local use), there is no sign-in and the orb is simply shown. */
+   set (local use), there is no sign-in and the orb is simply shown.
+
+   Before a new interview the applicant may describe their project. The
+   server then writes the questions about that project (10 to 30 s) and the
+   orb opens on them; skipped, the orb opens on the general questions. The
+   page never sees the questions either way: only the id of the sitting. */
 (function () {
   "use strict";
 
@@ -64,7 +69,86 @@
     }
   }
 
-  function interview(user) {
+  /* "Your project": resolves when the orb may be shown, with the id of the
+     sitting prepared for it (null = skipped). `back`: there is an interview
+     to go back to (the applicant asked for a new one). */
+  function projectScreen(limits, back) {
+    return new Promise((resolve) => {
+      const box = el("textarea", "pj-text");
+      box.maxLength = limits.max;
+      box.rows = 9;
+      box.placeholder = "What you plan to do, why it matters, what you have done so far, and what the money is for.";
+      box.setAttribute("aria-label", "Your project");
+      const go = el("button", "pj-go", "Prepare my interview");
+      const skip = el("button", "pj-skip", "Skip this: ask me general questions");
+      const err = el("p", "si-err");
+      err.setAttribute("role", "alert");
+      const kids = [el("h1", "si-title", "Your project"),
+        el("p", "si-note pj-note", "Paste a short description of your project. Del reads it and asks about it, aloud. "
+          + "It is kept with your interview for the reviewer."),
+        box, go, skip];
+      if (back) {
+        const stay = el("a", "pj-back", "Back to the interview I started");
+        stay.href = "/";
+        kids.push(stay);
+      }
+      const screen = el("main", "si pj", ...kids, err);
+      for (const b of [go, skip]) b.type = "button";
+      const done = (sid) => { screen.remove(); resolve(sid || null); };
+      const busy = (on) => {
+        go.disabled = skip.disabled = box.readOnly = on;
+        go.textContent = on ? "Del is reading your project…" : "Prepare my interview";
+        screen.dataset.busy = on ? "1" : "0";
+      };
+      skip.addEventListener("click", () => done());
+      go.addEventListener("click", async () => {
+        const text = box.value.trim();
+        err.textContent = "";
+        if (text.length < limits.min) {
+          err.textContent = `Add a little more: a few sentences, at least ${limits.min} characters.`;
+          box.focus();
+          return;
+        }
+        busy(true);
+        try {
+          const r = await fetch("/api/voice/project", { method: "POST", headers: WRITE, body: JSON.stringify({ text }) });
+          if (r.ok) {
+            const s = await r.json();
+            // The orb goes on from this sitting; "?new=1" would make it start another.
+            const url = new URL(location.href);
+            url.searchParams.delete("new");
+            history.replaceState(null, "", url);
+            done(s.sid);
+            return;
+          }
+          if (r.status === 401) { location.reload(); return; }
+          err.textContent = r.status === 429
+            ? "Too many interviews were prepared this hour. Try later, or take the general questions."
+            : "Del couldn't prepare questions about your project just now. Try again, or take the general questions.";
+        } catch (_) {
+          err.textContent = "Can't reach the server. Try again.";
+        }
+        busy(false);
+      });
+      document.body.append(screen);
+      box.focus();
+    });
+  }
+
+  /* Is the project asked for now? Only before a new interview: none yet, or "?new=1". */
+  async function ready(limits, has) {
+    const wantsNew = new URL(location.href).searchParams.has("new");
+    const prepared = limits && (wantsNew || !has) ? await projectScreen(limits, wantsNew && has) : null;
+    window.DelVoice.mount(document.body, prepared);
+  }
+
+  function interview(user, limits, has, reviewer) {
+    const again = el("button", "who-new", "New interview");
+    again.type = "button";
+    again.addEventListener("click", () => {
+      window.DelVoice.pause();
+      location.href = "/?new=1";
+    });
     const out = el("button", "who-out", "Sign out");
     out.type = "button";
     out.addEventListener("click", async () => {
@@ -84,8 +168,16 @@
     });
     const name = el("span", "who-name", user.name || user.email);
     name.title = user.email;
-    document.body.append(el("header", "who", name, out));
-    window.DelVoice.mount(document.body);
+    again.hidden = true;   // offered beside the orb, not on "Your project" (that is already a new one)
+    const bar = el("header", "who", name);
+    if (reviewer) {   // the funder's people only
+      const review = el("a", "who-review", "Reviewer page");
+      review.href = "/review";
+      bar.append(review);
+    }
+    bar.append(again, out);
+    document.body.append(bar);
+    ready(limits, has).then(() => { again.hidden = false; });
   }
 
   async function main() {
@@ -98,19 +190,24 @@
       message("Can't reach the server. Reload to try again.");
       return;
     }
-    if (!cfg.google_client_id) { window.DelVoice.mount(document.body); return; }   // local: no sign-in
+    if (!cfg.google_client_id) {   // local: no sign-in; the sitting is the one this browser remembers
+      let mine = null;
+      try { mine = localStorage.getItem("del_voice_sid"); } catch (_) { /* private window */ }
+      ready(cfg.project, !!mine);
+      return;
+    }
     // Signed out in the middle of an interview (the session ended): back to the sign-in screen.
     window.addEventListener("delvoice:signedout", () => location.reload(), { once: true });
-    let me = null;
+    let me = null, has = false, reviewer = false;
     try {
       const r = await fetch("/api/me");
-      if (r.ok) me = (await r.json()).user;
+      if (r.ok) ({ user: me, sitting: has, reviewer } = await r.json());
       else if (r.status !== 401) throw new Error(String(r.status));
     } catch (_) {
       message("Can't reach the server. Reload to try again.");
       return;
     }
-    if (me) interview(me);
+    if (me) interview(me, cfg.project, !!has, !!reviewer);
     else signInScreen(cfg.google_client_id);
   }
 

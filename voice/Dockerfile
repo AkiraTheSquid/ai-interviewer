@@ -4,7 +4,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 VOICE_DATA=/data
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY server.py accounts.py questions.json ./
+COPY server.py accounts.py question_writer.py memo.py questions.json ./
+# The funder whose criteria the questions are written from (VOICE_EVALUATOR in deploy/compose.yml).
+COPY evaluators ./evaluators
 COPY static ./static
 # Not root. The host's data folder must be owned by this uid (deploy.sh does it).
 RUN useradd -u 10001 -m app

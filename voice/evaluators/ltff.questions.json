@@ -1,0 +1,64 @@
+{
+  "_note": "The questions Del asks an applicant about whose project nothing is known yet: one per criterion of ltff.json. Written by question_writer.py (gpt-6.2-sol, 2026-12-12) and checked by it; not written by hand. To write them again: voice/.venv/bin/python voice/question_writer.py voice/evaluators/ltff.json --out <file>, then copy the written questions here. `criterion` and `listening_for` are for the memo and never reach the page.",
+  "evaluator": "ltff",
+  "model": "gpt-6.2-sol",
+  "written": "2026-12-12",
+  "questions": [
+    {
+      "id": "first-step",
+      "stage": "Your project",
+      "text": "What would you do first on this project, and how would what you learn shape your next move?",
+      "criterion": "proposal",
+      "listening_for": "Look for a specific, feasible first step and different next moves tied to plausible results, including one that challenges the idea, rather than a broad agenda that would proceed unchanged."
+    },
+    {
+      "id": "starting-point",
+      "stage": "Your project",
+      "text": "What were you doing when this became a project you wanted to take on yourself?",
+      "criterion": "fit",
+      "listening_for": "Look for a concrete experience that connects the applicant’s own interests and prior work to this project, rather than enthusiasm that rests solely on someone else’s recommendation or on the topic being popular."
+    },
+    {
+      "id": "what-changes",
+      "stage": "How you think",
+      "text": "If the project works as you expect, how do you see it leading to the change you ultimately care about?",
+      "criterion": "relevance",
+      "listening_for": "Look for a plausible chain from the project’s results to a lower chance of global catastrophe, with some sense of which link is least certain, rather than a broad claim that the topic matters."
+    },
+    {
+      "id": "your-call",
+      "stage": "How you think",
+      "text": "Can you walk me through a difficult call you made on something you built or found, starting with what was happening at the time?",
+      "criterion": "track-record",
+      "listening_for": "Look for firsthand details that distinguish the applicant’s contribution from others’ and show what made the decision hard, what happened, and what they learned, rather than credentials or a polished summary with no identifiable personal contribution."
+    },
+    {
+      "id": "closest-work",
+      "stage": "How you think",
+      "text": "What do you see as the closest work someone else has done, and where would your project pick up from it or go in a different direction?",
+      "criterion": "novelty",
+      "listening_for": "Look for a named example, an accurate account of what it established, and a precise difference in the proposed work, rather than a novelty claim with no concrete comparison."
+    },
+    {
+      "id": "in-use",
+      "stage": "What reviewers ask",
+      "text": "Once the results are out of your hands, how do you think people might use them?",
+      "criterion": "safety-not-capabilities",
+      "listening_for": "Look for a concrete use that reduces harm rather than merely making AI more capable, plus awareness of plausible harmful uses, rather than a safety label attached to a general performance gain."
+    },
+    {
+      "id": "last-outcome",
+      "stage": "What reviewers ask",
+      "text": "If you’ve had funding or time set aside for research before, how did the most recent project turn out compared with what you set out to do?",
+      "criterion": "past-funding",
+      "listening_for": "Where there is a prior project, look for specific outputs, candid reporting of negative or missing results, and an explanation of any gap, rather than a recap of activities that leaves the outcome unclear."
+    },
+    {
+      "id": "half-grant",
+      "stage": "What reviewers ask",
+      "text": "If you got half the amount you’re asking for, what would that let you do that you wouldn’t do without a grant?",
+      "criterion": "cost",
+      "listening_for": "Look for a concrete spending choice tied to a worthwhile result beyond what would happen anyway, rather than a smaller budget with no clear change in what gets done."
+    }
+  ]
+}

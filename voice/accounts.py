@@ -209,6 +209,13 @@ def owner(sid: str) -> Optional[int]:
     return row["user_id"] if row else None
 
 
+def people() -> dict[str, dict]:
+    """{sitting id: {"name", "email"}} for every sitting a signed-in person started."""
+    with db() as con:
+        rows = con.execute("SELECT s.sid, u.name, u.email FROM sittings s JOIN users u ON u.id = s.user_id").fetchall()
+    return {r["sid"]: {"name": r["name"], "email": r["email"]} for r in rows}
+
+
 def latest_sitting(uid: int) -> Optional[str]:
     with db() as con:
         row = con.execute("SELECT sid FROM sittings WHERE user_id = ? ORDER BY created DESC, rowid DESC LIMIT 1",

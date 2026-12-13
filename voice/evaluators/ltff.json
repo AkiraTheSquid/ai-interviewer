@@ -1,0 +1,166 @@
+{
+  "_note": "An evaluator file: what one funder has said, in public, that it looks for. question_writer.py turns it into interview questions. Every criterion carries the funder's own words and where they were published; nothing here is our opinion of what a funder should want. Built only from public posts, on 2026-12-12. Not written, reviewed or endorsed by the Long-Term Future Fund, and not a model of any one fund manager.",
+  "id": "ltff",
+  "name": "Long-Term Future Fund (from its public posts)",
+  "about": "A fund that makes small, early-stage grants to reduce global catastrophic risks, most of them in AI safety. Each application is scored from -5 to +5 by fund managers and funded if the average passes a bar that moves with how much money the fund has.",
+  "sources": {
+    "marginal": {
+      "title": "What Does a Marginal Grant at LTFF Look Like? Funding Priorities and Grantmaking Thresholds at the Long-Term Future Fund",
+      "by": "Linch Zhang and Caleb Parikh",
+      "when": "2023",
+      "url": "https://forum.effectivealtruism.org/posts/7RrjXQhGgAJiDLWYR/what-does-a-marginal-grant-at-ltff-look-like-funding"
+    },
+    "adverse": {
+      "title": "Select examples of adverse selection in longtermist grantmaking",
+      "by": "Linch Zhang (as an LTFF grantmaker; his own opinions)",
+      "when": "2023",
+      "url": "https://forum.effectivealtruism.org/posts/sWMwGNgpzPn7X9oSk/select-examples-of-adverse-selection-in-longtermist"
+    },
+    "narrowly": {
+      "title": "Hypothetical grants that the Long-Term Future Fund narrowly rejected",
+      "by": "Caleb Parikh and Linch Zhang",
+      "when": "2023",
+      "url": "https://forum.effectivealtruism.org/posts/SXEEDvqZwxaRGCmhj/hypothetical-grants-that-the-long-term-future-fund-narrowly"
+    },
+    "boundary": {
+      "title": "The Grant Decision Boundary: Recent Cases from the Long-Term Future Fund",
+      "by": "Linch Zhang",
+      "when": "2024-11-29",
+      "url": "https://forum.effectivealtruism.org/posts/qXWgFyQNgoijBzgwv/the-grant-decision-boundary-recent-cases-from-the-long-term"
+    }
+  },
+  "criteria": [
+    {
+      "id": "relevance",
+      "name": "It bears on catastrophic risk",
+      "says": "We are committed to improving the long-term trajectory of civilization, with a particular focus on reducing global catastrophic risks.",
+      "source": "marginal",
+      "interview": "yes",
+      "find_out": "Whether the applicant can trace a line from the work to a lower chance of a global catastrophe, in their own words, and where that line is weakest."
+    },
+    {
+      "id": "fit",
+      "name": "This person fits this project",
+      "says": "We believe that the compatibility between an applicant and their proposed project, including personal interest and enthusiasm, plays a crucial role in the project’s success.",
+      "source": "marginal",
+      "interview": "yes",
+      "find_out": "Why this person, of all people, is doing this project: what they have already done that it builds on, and whether the interest is their own or borrowed from a mentor or a trend."
+    },
+    {
+      "id": "track-record",
+      "name": "Track record and signs of unusual ability",
+      "says": "Factors that would positively influence my impression include additional signs of dedication, a more substantial track record in relevant areas, indications of exceptional talent, or other signs of potential for a notably successful early-career investment.",
+      "source": "marginal",
+      "interview": "partly",
+      "find_out": "One concrete thing the applicant made or found, told with enough detail that only the person who did it could tell it: what they did themselves, what was hard, what they would do differently."
+    },
+    {
+      "id": "past-funding",
+      "name": "What earlier funding produced",
+      "says": "An application sounds promising but we’ve funded them before for a research grant and we thought the results are sufficiently mediocre that scarce resources are better used elsewhere (this is maybe the most common reason for rejection on this list)",
+      "source": "adverse",
+      "interview": "partly",
+      "find_out": "If they were funded or given time for research before: what came out of it, including results that were negative or missing, and how they explain a gap between the plan and the outcome."
+    },
+    {
+      "id": "proposal",
+      "name": "The specific plan is compelling, not only the person",
+      "says": "a late undergraduate or recent graduate from an Ivy League university or a comparable institution requests a grant to conduct independent research or comparable work in a high-impact field, but we don’t find the specific proposal particularly compelling.",
+      "source": "marginal",
+      "interview": "yes",
+      "find_out": "Whether the plan is specific: the first experiment or first month, what result would show the idea is wrong, and what the applicant would do next in each case."
+    },
+    {
+      "id": "novelty",
+      "name": "It is new, and the applicant knows the neighbouring work",
+      "says": "The scientist told me that the work the applicant wanted funding for is a common line of inquiry in that subfield, not a new line of research as the application claimed.",
+      "source": "adverse",
+      "interview": "yes",
+      "find_out": "Who else works on this or something close to it, what they found, and exactly what this project does that theirs does not."
+    },
+    {
+      "id": "safety-not-capabilities",
+      "name": "It is safety work, not capabilities work under another name",
+      "says": "Someone’s application has a lot of buzzwords and a few endorsements from community members, but after reading carefully about the work, talking it over, and thinking it through, my colleagues and I cannot tell how the work is meaningfully different from other forms of ML capabilities research.",
+      "source": "adverse",
+      "interview": "yes",
+      "find_out": "Whether the applicant can say, without jargon, how the result makes AI safer and not only more capable, and whether they have thought about how the work could do harm."
+    },
+    {
+      "id": "cost",
+      "name": "The expected result is worth the money",
+      "says": "the primary reason projects get rejected by LTFF and other funders is the perception that the expected outcomes don’t justify the expenses.",
+      "source": "adverse",
+      "interview": "yes",
+      "find_out": "What the money buys, what would still happen without it, and which part the applicant would keep if they got half."
+    }
+  ],
+  "human_only": [
+    {
+      "name": "Integrity and downside risk",
+      "says": "evidence of deceitfulness, problematic unilateral actions or inclinations, rumors or indications of sketchiness not quite severe enough to be investigated by Community Health, or other signs or evidence of possibly becoming a high-downside grant would negatively influence my assessment.",
+      "source": "marginal",
+      "why": "An interview cannot check this, and an applicant's own account of it is easy to fake. The fund relies on references and private information. The memo should say so and leave it to a person."
+    },
+    {
+      "name": "Fine scoring near the bar",
+      "says": "Our current grant scoring system lacks precision except at levels close to the funding threshold.",
+      "source": "marginal",
+      "why": "The fund itself does not claim fine precision. The interview should report evidence for each criterion, not a number."
+    }
+  ],
+  "for_the_interviewer": [
+    {
+      "says": "we discourage tailoring your applications to match the higher tiers of this list; we do not expect this to increase either your probability of getting funded or the project’s eventual impact conditional upon funding.",
+      "source": "marginal",
+      "means": "Questions must not tell the applicant what the fund wants to hear. Ask about what they did and think; never name the criterion or hint at the good answer."
+    }
+  ],
+  "cases": [
+    {
+      "outcome": "narrowly rejected",
+      "source": "narrowly",
+      "what": "Nine months of independent research on lie detectors for language models, $50,000. Two workshop papers, one placed in the top three of a competition at a major ML conference. An earlier, smaller grant from the fund was fairly successful but not in the top 5% of grantee outputs that year."
+    },
+    {
+      "outcome": "narrowly rejected",
+      "source": "narrowly",
+      "what": "Six months of career-transition funding into technical AI safety, $50,000. Seven years as a software engineer at prominent companies, has changed career successfully before, co-runs a local group. First funding request."
+    },
+    {
+      "outcome": "narrowly rejected",
+      "source": "narrowly",
+      "what": "Six months to explore AI governance work in Washington, D.C., $40,000: talk with more than 50 people in the field and apply for roles. Fewer than three years of professional experience, undergraduate degree from a top university."
+    },
+    {
+      "outcome": "narrowly rejected",
+      "source": "narrowly",
+      "what": "Twelve months of independent alignment research, $130,000, in a high-cost area. Several well-received posts; the plan spans collective identity, reflective stability and value theory in AI systems."
+    },
+    {
+      "outcome": "at the bar (narrowly accepted or rejected)",
+      "source": "boundary",
+      "what": "Six months of independent research on situational awareness in language models, $60,000. Published on robustness benchmarks in major ML venues; grew a technical volunteering programme from 20 to more than 150 people."
+    },
+    {
+      "outcome": "at the bar (narrowly accepted or rejected)",
+      "source": "boundary",
+      "what": "Part-time weekend project to replace sparse-autoencoder neurons with readable programs, $6,000. Published in major ML venues, built open-source interpretability tools, holds a full-time industry job."
+    },
+    {
+      "outcome": "at the bar (narrowly accepted or rejected)",
+      "source": "boundary",
+      "what": "Three people for three months to build a benchmark of goal-directed behaviour in language models, $65,000. Contributed more than 25,000 test cases to public benchmarks; team grew from 4 to 7."
+    },
+    {
+      "outcome": "funded only when money is plentiful",
+      "source": "marginal",
+      "what": "One year for a computer science PhD graduate to move into agent foundations research, $85,000, after earlier funding for machine learning safety upskilling that did not produce substantial results."
+    },
+    {
+      "outcome": "funded even when money is very tight",
+      "source": "marginal",
+      "what": "A year's stipend, $55,000, for a highly recommended theoretical computer science PhD graduate in a low-cost area to look for new failure modes of state-of-the-art narrowly superhuman models."
+    }
+  ]
+}

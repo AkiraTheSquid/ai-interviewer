@@ -35,6 +35,12 @@ KEEP=5
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(dirname "$here")"
+# The funder the questions are written from, as compose.yml sets it (may be none).
+evaluator="$(sed -n 's/^ *VOICE_EVALUATOR: *\([a-z0-9-]*\).*/\1/p' "$here/compose.yml" | head -1)"
+# Written some other way than `VOICE_EVALUATOR: name` (quoted, say): better to stop than to check the wrong thing.
+if grep -q '^ *VOICE_EVALUATOR' "$here/compose.yml" && [ -z "$evaluator" ]; then
+  echo "deploy: cannot read VOICE_EVALUATOR from deploy/compose.yml (write it as: VOICE_EVALUATOR: name)" >&2; exit 1
+fi
 fail() { echo "deploy: $*" >&2; exit 1; }
 
 [ -r "$KEY" ] || fail "no SSH key at $KEY (set AI_AWS_SSH_KEY)"
@@ -65,12 +71,24 @@ check() {
   [ "$code" = 401 ] || { echo "deploy: $URL/api/me without a session answered $code, expected 401" >&2; return 1; }
   code="$(curl -s -o /dev/null -m 20 -w '%{http_code}' -X POST -H 'X-Requested-With: del-voice' "$URL/api/voice/session")" || true
   [ "$code" = 401 ] || { echo "deploy: starting a sitting without a session answered $code, expected 401" >&2; return 1; }
+  # The funder in compose.yml (VOICE_EVALUATOR) must be the one being served:
+  # without it the page would not ask for the project, and Del would ask questions.json.
+  if [ -n "$evaluator" ]; then
+    body="$(curl -s -m 20 "$URL/api/config")" || true
+    [[ "$body" == *'"project":{'* ]] \
+      || { echo "deploy: $URL/api/config offers no project step, though compose.yml names the funder $evaluator" >&2; return 1; }
+    # shellcheck disable=SC2029  # $evaluator is meant to be filled in here: it is [a-z0-9-] only
+    remote "docker exec ai-interviewer python -c 'import server, sys; sys.exit(server.EVALUATOR_ID != \"$evaluator\")'" >/dev/null 2>&1 \
+      || { echo "deploy: the running container is not serving the funder $evaluator" >&2; return 1; }
+  fi
   # Del's voice: the OpenAI key on the box must be one OpenAI accepts, for the
-  # model that speaks. (No speech is made, so this costs nothing.)
+  # model that speaks and the model that writes the questions. (Nothing is
+  # spoken or written, so this costs nothing.)
   remote 'docker exec ai-interviewer python -c "
 import asyncio, server
-asyncio.run(server._client().models.retrieve(server.TTS_MODEL))"' >/dev/null 2>&1 \
-    || { echo "deploy: OpenAI refused the key in ~/ai-interviewer/env (or cannot be reached): Del would have no voice" >&2; return 1; }
+asyncio.run(server._client().models.retrieve(server.TTS_MODEL))
+asyncio.run(server._client().models.retrieve(server.question_writer.MODEL))"' >/dev/null 2>&1 \
+    || { echo "deploy: OpenAI refused the key in ~/ai-interviewer/env (or cannot be reached) for Del's voice or the model that writes the questions" >&2; return 1; }
   echo "deploy: $URL is up"
 }
 
@@ -163,14 +181,20 @@ case "$(remote uname -m)" in
 esac
 echo "deploy: building the image for $platform"
 docker build -q --platform "$platform" -t "ai-interviewer:$stamp" "$repo/voice" >/dev/null
-# It must start, with sign-in on, and refuse a visitor who is not signed in.
-docker run --rm --platform "$platform" -e VOICE_DATA=/tmp/check -e VOICE_FAKE=1 -e GOOGLE_CLIENT_ID=check "ai-interviewer:$stamp" python -c '
+# It must start, with sign-in on and the funder compose.yml names (its files are
+# in the image, its general questions pass their checks), and refuse a visitor
+# who is not signed in.
+docker run --rm --platform "$platform" -e VOICE_DATA=/tmp/check -e VOICE_FAKE=1 -e GOOGLE_CLIENT_ID=check \
+  -e VOICE_EVALUATOR="$evaluator" "ai-interviewer:$stamp" python -c '
+import os
 from fastapi.testclient import TestClient
 import server
 c = TestClient(server.app, headers={"X-Requested-With": "del-voice"})
 assert c.get("/api/health").status_code == 200 and c.get("/").status_code == 200
 assert c.get("/api/me").status_code == 401 and c.post("/api/voice/session").status_code == 401
-' >/dev/null || fail "the image does not start, or lets a visitor in without sign-in"
+assert c.post("/api/voice/project", json={"text": "x" * 400}).status_code == 401
+assert bool(c.get("/api/config").json()["project"]) == bool(os.environ["VOICE_EVALUATOR"])
+' >/dev/null || fail "the image does not start, cannot serve the funder in compose.yml, or lets a visitor in without sign-in"
 
 # (Nothing is made inside data/ from here: after the first publish that folder
 # is closed to everyone but the container's user. data/backup is made further down.)

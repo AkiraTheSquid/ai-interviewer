@@ -12,7 +12,7 @@ import tempfile
 import time
 from pathlib import Path
 
-for name in ("GOOGLE_CLIENT_ID", "GOOGLE_CERTS_URL", "VOICE_COOKIE_SECURE"):
+for name in ("GOOGLE_CLIENT_ID", "GOOGLE_CERTS_URL", "VOICE_COOKIE_SECURE", "VOICE_EVALUATOR"):
     os.environ.pop(name, None)   # sign-in starts off, whatever the shell has set; the tests switch it on themselves
 os.environ["VOICE_FAKE"] = "1"
 os.environ["VOICE_DATA"] = tempfile.mkdtemp(prefix="voice-test-")
@@ -22,6 +22,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 import server  # noqa: E402
 
+assert server.FUNDER is None, "run this file on its own: server.py reads VOICE_EVALUATOR once, when it is first imported"
 WRITE = {"X-Requested-With": "del-voice"}   # every write must carry it
 c = TestClient(server.app, headers=WRITE)
 WAV = server._tone(0.2)
@@ -94,6 +95,55 @@ def test_not_heard():
             server.FAKE_TEXT = old
         assert r["heard"] is False and r["n"] == 0, said
     assert answer(sid, IDS[0]).json()["heard"] is True
+
+
+def test_asking_for_the_question_again_records_nothing_and_keeps_it_open():
+    sid = new()["sid"]
+    real = server.hear
+    for said in ("What was the question?", "Sorry, could you repeat that?", "Can you say that again please",
+                 "Pardon?", "Sorry, what?", "I didn't catch that.", "Could you rephrase the question?", "Come again?"):
+        async def hear(*a, said=said):
+            return said
+        server.hear = hear
+        try:
+            r = answer(sid, IDS[0]).json()
+        finally:
+            server.hear = real
+        assert r["heard"] is False and r.get("again") is True and r["n"] == 0 and r["q"] == IDS[0], said
+    kinds = [x["k"] for x in server._records(sid)]
+    assert "answer" not in kinds and kinds.count("again") == 8
+    assert c.get("/api/voice/line?k=repeat").status_code == 200
+    assert answer(sid, IDS[0]).json()["heard"] is True   # a real answer still counts afterwards
+
+
+def test_asks_again_rule():
+    for said in ("What's the question?", "what is the question again", "Say it one more time.", "Huh?",
+                 "Sorry, I didn't hear you.", "Repeat that, please.", "What did you just ask?", "Excuse me?", "Say again?",
+                 "Um, sorry, what was the question again?",
+                 "What do you mean by marginal?", "One more time, please.", "Okay sorry, can you repeat that?",
+                 # said on the live site 2026-12-12, and recorded as an answer:
+                 "Can you repeat the question? What was the question again?",
+                 "Sorry, what? Can you repeat that?", "What was the question? Sorry, I didn't catch it.",
+                 "Can I hear the question again?", "Pardon me?"):
+        assert server.asks_again(said), said
+    for said in ("We repeat each experiment three times with different seeds.",
+                 "Sorry, I think the main risk is that the detector overfits to the password-locked models we build.",
+                 "Interpretability.", "What pulled me in was a paper on sandbagging.", "I'd say again that cost matters most",
+                 "Sandbagging, mostly. What do you mean is a good question for later, but the plan is six months of evals.",
+                 "We run one more time after calibration.", "What do you mean by robustness guides our metric.",
+                 "What pulled me in? Honestly a paper.", "Huh, good question: mostly the evals work.", "What matters is cost.",
+                 "Can you repeat the question? Actually never mind, my plan is six months of detector work.", ""):
+        assert not server.asks_again(said), said
+
+
+def test_a_call_refused_by_one_limit_uses_up_none():
+    server._spent.clear()
+    for _ in range(2):
+        assert server.spend("*", "t", 2)
+    assert not server.spend_all(("me", "t", 5), ("*", "t", 2))
+    assert server.room("me", "t", 1)   # mine untouched
+    assert server.spend_all(("me", "t", 5), ("other", "t", 1)) and not server.room("other", "t", 1)
+    server._spent.clear()
 
 
 def test_heard_rule():
@@ -227,7 +277,7 @@ class Google:
 def test_sign_in_is_required():
     with Google() as g:
         anon = TestClient(server.app, headers=WRITE)
-        assert anon.get("/api/config").json() == {"google_client_id": "test-client"}
+        assert anon.get("/api/config").json() == {"google_client_id": "test-client", "project": None}
         assert anon.get("/api/health").status_code == 200
         assert anon.get("/").status_code == 200   # the sign-in page itself
         for r in (anon.get("/api/me"), anon.post("/api/voice/session"), anon.get("/api/voice/line?k=again"),
@@ -235,14 +285,23 @@ def test_sign_in_is_required():
                   anon.post(f"/api/voice/answer?sid={'a' * 32}&q={IDS[0]}", files={"audio": ("a.wav", WAV, "audio/wav")})):
             assert r.status_code == 401, (r.request.url, r.status_code)
         a = g.person("sub-a", "a@example.org", "A Person")
-        assert a.get("/api/me").json() == {"user": {"name": "A Person", "email": "a@example.org"}}
+        assert a.get("/api/me").json() == {"user": {"name": "A Person", "email": "a@example.org"}, "sitting": False,
+                                           "reviewer": False}
+        sid = a.post("/api/voice/session").json()["sid"]
+        assert a.get("/api/me").json()["sitting"] is True
+        (server.DATA / "sessions" / f"{sid}.jsonl").unlink()   # its log gone: nothing to go back to
+        assert a.get("/api/me").json()["sitting"] is False
+        assert a.post("/api/voice/session").json()["sid"] != sid
+        assert a.get("/api/voice/project").status_code == 404   # not 411: the length rule is for sending a description only
         cookie = a.cookies.get(server.accounts.COOKIE)
         assert cookie and len(cookie) >= 40
         assert a.post("/api/auth/logout").json() == {"ok": True}
         assert a.get("/api/me").status_code == 401
         stolen = TestClient(server.app, headers=WRITE, cookies={server.accounts.COOKIE: cookie})
         assert stolen.get("/api/me").status_code == 401   # signing out ends the session on the server too
-    assert c.get("/api/me").json() == {"user": None}   # sign-in off again (local use)
+    assert c.get("/api/me").json() == {"user": None, "sitting": False, "reviewer": True}   # sign-in off again (local use)
+    # No VOICE_EVALUATOR: every sitting asks questions.json, and none is written per project.
+    assert c.post("/api/voice/project", json={"text": "x" * 400}).status_code == 404
     assert c.post("/api/auth/google", json={"credential": "x" * 30}).status_code == 404
 
 
@@ -325,6 +384,45 @@ def test_a_sitting_belongs_to_one_person():
         assert a.post("/api/voice/session?fresh=1").status_code == 200
         assert a.post("/api/voice/session?fresh=1").status_code == 429   # 3 new ones an hour
         assert b.post("/api/voice/session?fresh=1").status_code == 200   # the limit is per person
+
+
+def test_only_reviewers_read_interviews():
+    sid = new()["sid"]
+    answer(sid, IDS[0])
+    routes = [("get", "/api/review/interviews"), ("get", f"/api/review/interview?sid={sid}"),
+              ("get", f"/api/review/audio?sid={sid}&f=01-{IDS[0]}.wav"), ("post", f"/api/review/memo?sid={sid}")]
+    server.REVIEWERS.clear()
+    server.REVIEWERS.add("reviewer@example.org")
+    try:
+        with Google() as g:
+            anon = TestClient(server.app, headers=WRITE)
+            for how, path in routes:
+                assert getattr(anon, how)(path).status_code == 401, path
+            applicant = g.person("sub-x", "x@example.org", "X")
+            for how, path in routes:
+                assert getattr(applicant, how)(path).status_code == 403, path   # signed in is not enough
+            assert applicant.get("/api/me").json()["reviewer"] is False
+            r = g.person("sub-r", "reviewer@example.org", "R")
+            assert r.get("/api/me").json()["reviewer"] is True
+            rows = r.get("/api/review/interviews").json()["interviews"]
+            row = next(x for x in rows if x["sid"] == sid)
+            assert row["who"] is None and row["n"] == 1 and row["memo"] == "unavailable"   # sign-in was off when it began
+            one = r.get(f"/api/review/interview?sid={sid}").json()
+            assert one["questions"][0]["answer"]["text"] == server.FAKE_TEXT and one["questions"][1]["open"] is True
+            assert one["memo"] == {"state": "unavailable"} and "criteria" not in one
+            audio = r.get(f"/api/review/audio?sid={sid}&f={one['questions'][0]['answer']['audio']}")
+            assert audio.status_code == 200 and audio.headers["content-type"] == "audio/wav"
+            for f in ("../" + sid + ".jsonl", "project.txt", "memo.json", "01-x.exe", "1-q.wav"):
+                assert r.get("/api/review/audio", params={"sid": sid, "f": f}).status_code == 404, f
+            for bad in ("../../etc", "a" * 30):
+                assert r.get("/api/review/interview", params={"sid": bad}).status_code == 404, bad
+            # A sitting with no funder's questions has no memo to write.
+            assert r.post(f"/api/review/memo?sid={sid}").status_code == 404
+            assert TestClient(server.app).post(f"/api/review/memo?sid={sid}").status_code == 403   # no X-Requested-With
+            assert r.get("/review").status_code == 200
+    finally:
+        server.REVIEWERS.clear()
+    assert c.get("/api/review/interviews").status_code == 200   # sign-in off (local use): anyone
 
 
 def test_page_is_served():

@@ -379,7 +379,10 @@
       else held = null;
       while (!s || !s.heard) {
         if (live) await micOn(t);   // live: talking over Del starts the answer
-        if (s) await line("again", t, true);
+        if (s && s.again) {          // asked to hear it again: say it again, nothing was recorded
+          await line("repeat", t, true);
+          await say(sayPath(q), t, true);
+        } else if (s) await line("again", t, true);
         else await say(sayPath(q), t, true);
         await micOn(t);             // the answer turn: the mic opens now, not before
         const taken = barged;       // you cut in: already talking, no beep
@@ -539,8 +542,9 @@
               && (window.AudioContext || window.webkitAudioContext));
   }
 
-  /* Draw the screen into `root`. `?new=1` forgets the sitting kept in this browser. */
-  function mount(root) {
+  /* Draw the screen into `root`. `?new=1` forgets the sitting kept in this browser.
+     `mine`: a sitting just made for this page (its questions were prepared): go on from it. */
+  function mount(root, mine = null) {
     if (ui) return;
     const url = new URL(location.href);
     if (url.searchParams.has("new")) {
@@ -550,6 +554,7 @@
       history.replaceState(null, "", url);
     }
     try { sid = localStorage.getItem(SID_KEY) || null; } catch (_) { sid = null; }
+    if (mine) { sid = mine; store(mine); }   // also where the browser keeps nothing (a private window)
     const orb = el("button", "vm-orb", el("span", "vm-icon vm-icon-play", icon("play")),
                    el("span", "vm-icon vm-icon-mic", icon("micOff")));
     const say = el("p", "vm-say");

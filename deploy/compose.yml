@@ -18,6 +18,9 @@ services:
       # (https://ais-match.44-194-42-25.sslip.io) is one of its allowed origins,
       # which is why the site keeps that address. See README.md.
       GOOGLE_CLIENT_ID: "974393489971-95s4svmsafosm4uj4ihrp36v91j1vh73.apps.googleusercontent.com"
+      # The funder whose public criteria the questions are written from
+      # (voice/evaluators/ltff.json). Without it every sitting asks voice/questions.json.
+      VOICE_EVALUATOR: ltff
     # Everything kept: data/accounts.db, data/sessions/ (logs + recordings), data/tts/.
     volumes: ["./data:/data"]
     read_only: true
