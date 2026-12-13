@@ -104,7 +104,8 @@
       el("p", "home-sub", "Reviewers can\u2019t interview hundreds of applicants. Del can, in depth, so your time goes into judging, not reading. The decision stays yours."),
       el("div", "doors",
         el("section", "door", el("h2", "", "Applying for a grant"), btn, err),
-        el("section", "door", el("h2", "", "Reviewing for a funder"), link("/review", "Open reviewer page \u2192", "door-go"))),
+        el("section", "door", el("h2", "", "Reviewing for a funder"), link("/review", "Open reviewer page \u2192", "door-go"),
+          link("/sample", "See a sample memo", "door-more"))),
       deco(tick),
       el("ul", "sr-only", ...FACTS.map(([big, text, source]) => el("li", "", `${big}: ${text} (${source})`)))));
     introOnce(document.querySelector(".home"));

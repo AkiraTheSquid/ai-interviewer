@@ -77,6 +77,8 @@
   const playing = () => [...document.querySelectorAll("audio")].some((a) => !a.paused && !a.ended);
 
   // --- the menu --------------------------------------------------------------------
+  // /sample: the same page, public, showing one made-up application instead of the funder's own.
+  const SAMPLE_PAGE = location.pathname === "/sample";
   const side = document.getElementById("side");
   function mark(view) {
     side.querySelectorAll("a[data-go]").forEach((a) => {
@@ -85,9 +87,9 @@
   }
   document.addEventListener("click", (e) => {
     const a = e.target.closest("a[data-go]");
-    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0 || document.body.classList.contains("is-out")) return;
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0 || document.body.classList.contains("is-out") || SAMPLE_PAGE) return;
     e.preventDefault();
-    goView(a.dataset.go === "framework" ? "framework" : null);
+    goView(a.dataset.go === "list" ? null : a.dataset.go);
   });
 
   // --- the list: tabs, search, filter, sort ------------------------------------------
@@ -229,6 +231,39 @@
           f.human_only.map((x) => h("article.fw-c", h("div.fw-top", h("h3", x.name)), h("p.fw-says", x.why, " ", h("a", { href: x.url, target: "_blank", rel: "noopener" }, "source"))))] : null));
   }
 
+  // --- the guide, and the public sample ---------------------------------------------------
+  const STEPS = [
+    ["The applicant talks to Del", "About ten questions on their own project, spoken or typed."],
+    ["You read or listen", "Every answer, as a transcript and a recording."],
+    ["You judge first", "Record your own call. Del\u2019s memo stays hidden until you do."],
+    ["Then Del\u2019s memo", "Evidence per criterion, in the applicant\u2019s words. The final call is yours."],
+  ];
+  const steps = () => h("ol.guide", { "aria-label": "How a review goes" }, STEPS.map(([b, t]) => h("li", h("b", b), h("span", t))));
+
+  function guide() {
+    stop();
+    mark("guide");
+    page.replaceChildren(
+      h("div.ph", h("h1", "Guide")),
+      steps(),
+      h("p.guide-more", h("a.pill-btn", { href: "/sample" }, "See a sample memo")));
+  }
+
+  async function sample() {
+    document.body.classList.add("is-sample");
+    document.title = "Del \u00b7 sample memo";
+    document.getElementById("nav-sample").setAttribute("aria-current", "page");
+    document.getElementById("side-foot").textContent = "Sample \u00b7 a made-up applicant \u00b7 Del\u2019s real output";
+    let d;
+    try { d = await api("/api/sample"); } catch (_) {
+      return blank("No sample here", "This site has no sample application to show.", h("a.pill-btn", { href: "/" }, "Back to Del"));
+    }
+    draw(d);
+    page.prepend(h("section.sample-top",
+      h("p.sample-tag", h("b", "Sample"), "A made-up applicant, with answers we typed. The questions and the memo are Del\u2019s real output for them."),
+      steps()));
+  }
+
   // --- one interview ---------------------------------------------------------------
   async function one(sid) {
     stop();
@@ -289,6 +324,8 @@
       return h("section.memo.is-wait", h("span.dot-idle", { "aria-hidden": "true" }),
         h("div", h("b", "No memo for this interview"), "It used the old fixed questions, which are tied to no funder's criteria."));
     }
+    // The sample has no reviewer: the memo is shown, with a word on where it would be on a real application.
+    if (d.sample) return [h("p.judge-lock.sample-lock", "\ud83d\udd12 On a real application this memo stays hidden until you record your own call."), memoState(d, m, answered)];
     if (!d.mine) return judgePanel(d);
     return [yourCall(d), m.state === "ready" ? differ(d, m.memo) : null, memoState(d, m, answered),
       m.state === "ready" || d.mine.final ? finalCall(d) : null];
@@ -545,7 +582,7 @@
       + "No score: the funder says its own scoring “lacks precision except at levels close to the funding threshold.”",
       fresh > 0 ? h("p.memo-new", `${fresh} answer${fresh === 1 ? "" : "s"} came in after this memo.`) : null,
       m.failed ? h("p.err", "The last try to write it again failed; this is the earlier memo.") : null,
-      h("div", writeButton(d, "Write it again", false))));
+      d.sample ? null : h("div", writeButton(d, "Write it again", false))));
     return h("section.memo", { "aria-label": "Del's memo" }, kids);
   }
 
@@ -640,7 +677,7 @@
         h("li", h("b", "Judge"), h("span", "Your call, before any AI")),
         h("li", h("b", "Compare"), h("span", "Del's memo, and where you differ"))),
       h("div.sign-card", btn, err),
-      h("p.hero-foot", "Applying for a grant? ", h("a", { href: "/" }, "Start your interview"))));
+      h("p.hero-foot", h("a", { href: "/sample" }, "See a sample memo"), " \u00b7 Applying for a grant? ", h("a", { href: "/" }, "Start your interview"))));
     let busy = false;
     const signedIn = async (answer) => {
       if (busy) return;
@@ -697,10 +734,12 @@
     turn += 1;
     const q = new URLSearchParams(location.search);
     if (q.get("sid")) return one(q.get("sid"));
-    return q.get("view") === "framework" ? framework() : list();
+    const view = q.get("view");
+    return view === "framework" ? framework() : view === "guide" ? guide() : list();
   }
 
   async function boot() {
+    if (SAMPLE_PAGE) return sample();
     let me;
     try {
       const r = await fetch("/api/me", { credentials: "same-origin" });

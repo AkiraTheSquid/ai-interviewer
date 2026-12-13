@@ -197,6 +197,34 @@ def test_an_application_keeps_its_short_answers_and_the_model_reads_them():
     assert server._sitting(sid)["project"] == read[0] and server._sitting(bare)["project"] == PROJECT
 
 
+def test_the_public_sample_is_a_whole_application_whose_memo_still_passes_the_memo_checks():
+    assert c.get("/sample").status_code == 200   # the page; it asks for /api/sample
+    d = c.get("/api/sample").json()
+    assert d["sample"] is True and d["who"] is None and d["mine"] is None and d["done"] and d["n"] == d["total"] == len(IDS)
+    assert d["application"]["name"] and d["project"] and d["funder"] == EV["name"]
+    assert [q["id"] for q in d["questions"]] == IDS
+    assert all(q["answer"]["typed"] and q["answer"]["audio"] is None for q in d["questions"])   # typed by us: no recording
+    kept = d["memo"]
+    assert kept["state"] == "ready" and kept["answers"] == len(IDS) and kept["model"]
+    # The memo shipped is one the checks would still keep: every criterion rated once, every
+    # quote word for word in the answer it names. (Its links were checked when it was written.)
+    said = {q["id"]: q["answer"]["text"] for q in d["questions"]}
+    sitting = {"project": d["project"], "questions": d["questions"], "answers": said}
+    found = {r["url"] for r in kept["memo"]["research"]}
+    problems, _ = server.memo.check(kept["memo"], EV, sitting, found, not_an_answer=server.asks_again)
+    assert problems == [], problems
+    # a sample file with a part missing or of the wrong kind, or another funder's, is no sample
+    assert server._sample_ok(real := server.SAMPLE)
+    for broken in ({k: v for k, v in real.items() if k != "answers"}, {**real, "memo": None}, {**real, "evaluator": "other"},
+                   {**real, "questions": [{"id": "q01"}]}, {**real, "answers": {"q01": None}}, [], None):
+        assert not server._sample_ok(broken), broken
+    try:   # no sample: the page is told there is none
+        server.SAMPLE = None
+        assert c.get("/api/sample").status_code == 404
+    finally:
+        server.SAMPLE = real
+
+
 def test_the_framework_is_the_funders_criteria_in_their_words():
     f = c.get("/api/review/framework").json()
     assert f["funder"] == EV["name"] and f["scale"] == [server.CALL_MIN, server.CALL_MAX]

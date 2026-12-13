@@ -55,6 +55,23 @@
 .d-title { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.01em; line-height: 1.2; }
 .d-meta { margin: 3px 0 0; color: var(--text-secondary); font-size: 13.5px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
 .d-head .chip { margin-left: auto; align-self: center; }
+/* The guide (four steps) and the public sample's banner. */
+.guide { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; counter-reset: guide; }
+.guide li {
+  counter-increment: guide; display: grid; gap: 4px; align-content: start; padding: 12px 14px;
+  background: var(--card); border: 1px solid var(--border-subtle); border-radius: 12px;
+}
+.guide li::before { content: counter(guide); font: 700 12px/1 var(--mono); color: var(--accent); margin-bottom: 2px; }
+.guide b { font-size: 14.5px; }
+.guide span { font-size: 13px; color: var(--text-muted); }
+.guide-more { margin: 18px 0 0; }
+.sample-top { margin: 0 0 22px; }
+.sample-tag { margin: 0 0 12px; padding: 10px 14px; background: var(--accent-soft); border-radius: 10px; font-size: 14px; color: var(--text-secondary); }
+.sample-tag b { margin-right: 10px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
+.judge-lock.sample-lock { margin: 0 0 10px; }
+.is-sample .crumb { display: none; }
+@media (max-width: 900px) { .guide { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 480px) { .guide { grid-template-columns: 1fr; } }
 .appl { margin: 0 0 12px; background: var(--card); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 12px 16px 14px; }
 .appl h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
 .appl dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; font-size: 14px; }
@@ -257,7 +274,7 @@
     --del-text: #3b2fb0; --border-subtle: #ccc; --border-strong: #999; color-scheme: light;
     --good: #12703a; --good-rgb: 18 112 58; --warn: #8a5100; --warn-rgb: 154 91 0; --bad: #b3261e; --bad-rgb: 179 38 30;
   }
-  .top, .side, .crumb, .back, .ans-col, .memo-tools, .project, .appl, form.memo, .memo-foot button, .memo-foot .err, .qref, .err, .crit details { display: none !important; }
+  .top, .side, .crumb, .back, .ans-col, .memo-tools, .project, .appl, .sample-top, .sample-lock, form.memo, .memo-foot button, .memo-foot .err, .qref, .err, .crit details { display: none !important; }
   .page, .cols { display: block !important; max-width: none !important; padding: 0 !important; margin: 0 !important; }
   .memo-col { position: static !important; max-height: none !important; overflow: visible !important; }
   .memo { box-shadow: none !important; break-inside: auto; }

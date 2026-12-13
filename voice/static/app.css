@@ -98,6 +98,7 @@ textarea.ap-in { resize: vertical; }
   color: var(--card); background: var(--accent); border: 1px solid var(--accent); text-decoration: none; font-weight: 500; font-size: 14.5px;
 }
 .door-go:hover { filter: brightness(1.2); }
+.door-more { font-size: 13.5px; color: var(--accent); text-underline-offset: 3px; }
 .door-go:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 
 /* the research: one line, cycling */

@@ -143,6 +143,36 @@ def _funder() -> Optional[tuple[dict, list[dict]]]:
 
 FUNDER = _funder()
 
+
+def _sample() -> Optional[dict]:
+    """The public sample (evaluators/<id>.sample.json): a made-up application, with the
+    questions and the memo the real pipeline wrote for it. None when there is none or it
+    is not this funder's: the page then says there is no sample (the site runs as before)."""
+    if not FUNDER:
+        return None
+    try:
+        got = json.loads((ROOT / "evaluators" / f"{EVALUATOR_ID}.sample.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):   # no file, or not JSON (bad UTF-8 is a ValueError too)
+        return None
+    return got if _sample_ok(got) else None
+
+
+SAMPLE_HAS = {"application": dict, "project": str, "questions": list, "answers": dict, "memo": dict, "model": str,
+              "t": (int, float)}
+
+
+def _sample_ok(got: object) -> bool:
+    """Whether a sample file has everything /api/sample reads, for this funder: a file that
+    has not is no sample (the page says so), never an error when someone opens it."""
+    return (isinstance(got, dict) and got.get("evaluator") == EVALUATOR_ID
+            and all(isinstance(got.get(k), kind) for k, kind in SAMPLE_HAS.items())
+            and all(isinstance(q, dict) and isinstance(q.get("id"), str) and isinstance(q.get("text"), str)
+                    for q in got["questions"])
+            and all(isinstance(a, str) for a in got["answers"].values()))
+
+
+SAMPLE = _sample()
+
 TTS_MODEL = "gpt-4o-mini-tts"
 TTS_VOICE = "marin"
 TTS_STYLE = ("A warm, clear interviewer talking one-to-one with a grant applicant. "
@@ -1041,9 +1071,7 @@ def review_one(request: Request, sid: str = Query(max_length=64)) -> dict:
     for i, q in enumerate(sitting["questions"]):
         a = answers.get(q["id"])
         questions.append({
-            "id": q["id"], "n": i + 1, "stage": q.get("stage"), "text": q["text"],
-            "criterion": q.get("criterion"), "criterion_name": names.get(q.get("criterion")),
-            "listening_for": q.get("listening_for"),
+            **_asked(q, i, names),
             "answer": a and {"text": a["text"], "audio": a.get("audio"), "typed": bool(a.get("typed")), "t": a.get("t")},
             "again": sum(1 for r in recs if r.get("k") == "again" and r.get("q") == q["id"]),
             "unheard": sum(1 for r in recs if r.get("k") == "unheard" and r.get("q") == q["id"]),
@@ -1059,6 +1087,39 @@ def review_one(request: Request, sid: str = Query(max_length=64)) -> dict:
                 "human_only": memo.human_only(FUNDER[0]), "funder": FUNDER[0]["name"],
                 "mine": mine, "scale": [CALL_MIN, CALL_MAX]}
     return out
+
+
+def _asked(q: dict, i: int, names: dict) -> dict:
+    """A question as the reviewer's page shows it: what was asked, for which criterion, listening for what."""
+    return {"id": q["id"], "n": i + 1, "stage": q.get("stage"), "text": q["text"],
+            "criterion": q.get("criterion"), "criterion_name": names.get(q.get("criterion")),
+            "listening_for": q.get("listening_for")}
+
+
+@app.get("/sample")
+def sample_page() -> FileResponse:
+    return FileResponse(ROOT / "static" / "review.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/sample")
+def sample() -> dict:
+    """Public, no sign-in: the made-up application as a reviewer sees one once they have
+    judged, memo and all, in the shape of /api/review/interview. It is a file shipped with
+    the site: nothing of any applicant's is read to answer this."""
+    if not SAMPLE:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no sample here.")
+    names = {c["id"]: c["name"] for c in FUNDER[0]["criteria"]}
+    said, t = SAMPLE["answers"], SAMPLE["t"]
+    questions = [{**_asked(q, i, names), "again": 0, "unheard": 0, "open": False,
+                  "answer": {"text": said[q["id"]], "audio": None, "typed": True, "t": t} if q["id"] in said else None}
+                 for i, q in enumerate(SAMPLE["questions"])]
+    n = sum(1 for q in questions if q["answer"])
+    return {"sample": True, "sid": "sample", "who": None, "started": t, "kind": "project",
+            "n": n, "total": len(questions), "done": n >= len(questions),
+            "project": SAMPLE["project"], "application": SAMPLE["application"], "questions": questions,
+            "memo": {"state": "ready", "memo": SAMPLE["memo"], "model": SAMPLE["model"], "answers": n, "t": t, "failed": False},
+            "criteria": memo.criteria(FUNDER[0]), "cases": memo.cases(FUNDER[0]), "human_only": memo.human_only(FUNDER[0]),
+            "funder": FUNDER[0]["name"], "mine": None, "scale": [CALL_MIN, CALL_MAX]}
 
 
 @app.get("/api/review/audio")

@@ -307,6 +307,8 @@ def test_sign_in_is_required():
         assert anon.get("/api/config").json() == {"google_client_id": "test-client", "project": None}
         assert anon.get("/api/health").status_code == 200
         assert anon.get("/").status_code == 200   # the sign-in page itself
+        # the sample page is public; with no funder there is no sample to show
+        assert anon.get("/sample").status_code == 200 and anon.get("/api/sample").status_code == 404
         for r in (anon.get("/api/me"), anon.post("/api/voice/session"), anon.get("/api/voice/line?k=again"),
                   anon.get("/api/voice/session?sid=" + "a" * 32), anon.get("/api/voice/say?sid=" + "a" * 32 + "&m=intro"),
                   anon.post(f"/api/voice/answer?sid={'a' * 32}&q={IDS[0]}", files={"audio": ("a.wav", WAV, "audio/wav")})):

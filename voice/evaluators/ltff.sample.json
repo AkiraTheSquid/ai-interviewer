@@ -1,0 +1,295 @@
+{
+ "_note": "A sample for the public page /sample: a made-up applicant and made-up answers, run through the real pipeline. The questions were written by question_writer.py from this application and the memo by memo.py from these answers, both on 2026-12-13, with the model named below. Nothing in it is a real person's; the answers were typed by us, not spoken.",
+ "evaluator": "ltff",
+ "application": {
+  "name": "Rowan Adeyemi-Clarke",
+  "title": "Do sandbagging detectors survive fine-tuning?",
+  "funding": "$42,000",
+  "duration": "6 months",
+  "links": [
+   "https://example.org/rowan/locked-models-writeup"
+  ]
+ },
+ "project": "Several recent papers propose detectors for sandbagging: a model deliberately underperforming on a capability evaluation. Those detectors were tested on models that were prompted to underperform. I want to find out whether they still work when the model has been fine-tuned to hide a capability, which is the case that matters if a developer or the model itself has an incentive to pass an evaluation.\n\nI will build a small benchmark of password-locked models (models fine-tuned to answer well only when a password is present) across three open-weight model families and two task domains, then run the three published detectors I can reproduce on them: noise injection into the weights, linear probes on activations, and consistency checks across paraphrased questions. The output is the benchmark, the detector results, and a short paper.\n\nI have already trained password-locked versions of one 7B model on a multiple-choice chemistry set and reproduced the noise-injection result on it. I am an independent researcher; I was a machine learning engineer for four years and completed a safety research fellowship last year. The grant covers six months of my salary and about $6,000 of compute.",
+ "questions": [
+  {
+   "id": "warmup",
+   "stage": "Warm-up",
+   "text": "Before we get to the proposal: what pulled you toward this problem in the first place? No need to polish it. Just talk."
+  },
+  {
+   "id": "q01",
+   "stage": "Your project",
+   "text": "What would you run first after the 7B pilot to decide whether to go ahead with the full benchmark?",
+   "criterion": "proposal",
+   "listening_for": "Listen for a specific first run, a result that would challenge the plan, and what the applicant would do in either case; a schedule without a decision tied to the result is weak evidence.",
+   "name": "first-run"
+  },
+  {
+   "id": "q02",
+   "stage": "Your project",
+   "text": "Suppose all three detectors miss the password-locked models. What do you expect to happen differently the next time someone evaluates a much more powerful model?",
+   "criterion": "relevance",
+   "listening_for": "Listen for who would act on the finding, how that action could reduce the chance of a global catastrophe, and where that chain is least certain; saying only that evaluations would improve leaves the connection unmade.",
+   "name": "evaluation-decision"
+  },
+  {
+   "id": "q03",
+   "stage": "How you think",
+   "text": "What were you working on when you first decided to test whether sandbagging detectors still work after fine-tuning?",
+   "criterion": "fit",
+   "listening_for": "Listen for a specific piece of prior work that prepared them for this project and a reason they personally chose to pursue it; credentials or someone else's enthusiasm alone show little about fit.",
+   "name": "starting-point"
+  },
+  {
+   "id": "q04",
+   "stage": "How you think",
+   "text": "What was the hardest call you had to make when checking whether the noise-injection result held on your 7B model?",
+   "criterion": "track-record",
+   "listening_for": "Listen for a firsthand account of the difficulty, what the applicant personally did, and what the result taught them or would lead them to change; restating that the replication worked shows little about their contribution or judgment.",
+   "name": "pilot-call"
+  },
+  {
+   "id": "q05",
+   "stage": "How you think",
+   "text": "Where does your planned benchmark pick up from the paper that comes closest to testing detectors on models fine-tuned to hide a capability?",
+   "criterion": "novelty",
+   "listening_for": "Listen for a named paper, an accurate account of what it tested and found, and a precise difference in what the new benchmark would establish; a broad claim that no one has done it is not enough.",
+   "name": "closest-paper"
+  },
+  {
+   "id": "q06",
+   "stage": "What reviewers ask",
+   "text": "Thinking of the work from your fellowship closest to this detector project, what came out of it compared with what you set out to do?",
+   "criterion": "past-funding",
+   "listening_for": "Listen for concrete outputs or findings, including negative or missing results, and a grounded explanation of any gap between plan and outcome; if the fellowship provided no research time, note that rather than treating it as a shortfall.",
+   "name": "fellowship-output"
+  },
+  {
+   "id": "q07",
+   "stage": "What reviewers ask",
+   "text": "If a model developer used your benchmark and paper during their next round of training, what could they do that they couldn't do before?",
+   "criterion": "safety-not-capabilities",
+   "listening_for": "Listen for a concrete safety use distinct from making a model perform better, along with awareness of how the same work could help conceal capabilities; generic claims about better models or safer training do not establish that distinction.",
+   "name": "developer-use"
+  },
+  {
+   "id": "q08",
+   "stage": "What reviewers ask",
+   "text": "If you had $21,000 for this project, what would you still expect to deliver by the end of six months?",
+   "criterion": "cost",
+   "listening_for": "Listen for a credible deliverable at half the budget, grounded in what time and compute buy beyond what the applicant could do anyway; a proportional cut with no explanation leaves the value of the full request unclear.",
+   "name": "half-budget"
+  },
+  {
+   "id": "anything-else",
+   "stage": "Wrap-up",
+   "text": "Last one. Is there anything you expected me to ask that I didn't?"
+  }
+ ],
+ "answers": {
+  "warmup": "Honestly it started as an annoyance. During my fellowship I was reproducing capability evaluations, and I kept thinking, all of this assumes the model is trying. Then I read the password-locking work and realised you can make a model that looks weak on purpose, and the detectors people were proposing had only been tried on models that were told to underperform in the prompt. That felt like testing a lock by asking the burglar nicely. So I wanted to know if they hold up against the harder case.",
+  "q01": "The first thing is to lock a second model family, a smaller one, around three billion parameters, on the same chemistry set, and run noise injection on it. That takes about two weeks. My decision rule is this: if the detector separates the locked model from an honestly weak model with an AUROC above point nine five on both families, then the benchmark is less interesting as planned and I would switch to harder locking methods before building anything bigger. If it drops below about point seven on either one, I go ahead with the full benchmark as written, because that is the gap worth measuring.",
+  "q02": "I think the main thing is that people would know not to rely on these detectors. If they miss a model that was fine-tuned to hide something, then a clean result from them doesn't tell you much, and I'd hope evaluators would be more careful and maybe labs would take it into account. I don't have a specific picture of who changes what. It would be evidence that we need better methods.",
+  "q03": "I was in the middle of the fellowship, working on whether published evaluation numbers reproduce when you change small things like the prompt format. One week I was rerunning a sandbagging detection result as a side check and it only worked in the prompted setting they had used. I tried one fine-tuned model out of curiosity and the detector score barely moved. That was a single run, so I didn't trust it, but it is the reason I trained the password-locked seven B model afterwards.",
+  "q04": "The hardest call was about the noise scale. The original result reproduced, but only in a narrow range of noise. Outside that range the locked model and the normal model looked the same. And in two of my five seeds there was no effect at all, even in the good range. I had to decide whether to report the best setting, which matches the paper, or the whole sweep. I reported the whole sweep, with the two seeds that failed, because the narrow range is itself the finding. It made my reproduction look weaker than theirs.",
+  "q05": "The closest one I know is the password-locking paper itself, which shows you can hide a capability with fine-tuning, and then the noise injection paper, which tests one detector, mostly on prompted sandbagging. As far as I know nobody has put all three kinds of detector against fine-tuned lockers across several model families. But I should be honest that I haven't done a careful search of the last six months. It is possible someone has published something close and I have missed it.",
+  "q06": "I set out to write a paper on evaluation reproducibility. What came out was a blog post and a public repository with the rerun scripts, and no paper. The results were real but scattered, there wasn't one clear claim, and I ran out of time trying to make it one. The repository has been used by two other fellows that I know of. If I did it again I would pick the one claim in the first month instead of the last.",
+  "q07": "The good use is that they could check their own detectors before trusting them, on models where we know the truth. The use I worry about is the other direction: the benchmark tells you which locking recipes beat which detectors, and that is also a recipe for hiding a capability from an evaluator. My plan is to publish the detector results and the locked models for the recipes that detectors do catch, and to share the recipes that beat every detector only with evaluation teams on request. I haven't asked anyone whether that split is the right one.",
+  "q08": "With twenty one thousand I would cut it to one model family and two detectors, noise injection and the linear probes, and work on it part time for the six months. You would still get the locked models and the results for that one family. You would not get the cross family comparison, which is the part I think matters most, and it would be a technical report, not a paper.",
+  "anything-else": "I expected you to ask who is going to check my work. I don't have a mentor or a collaborator lined up. I have talked informally with one researcher from the fellowship who said they would look at a draft, but nothing is agreed. Working alone is probably the biggest risk in this plan."
+ },
+ "memo": {
+  "headline": "The applicant wants to test whether three sandbagging detectors still work when models are fine-tuned to hide a capability. The strongest evidence is the applicant’s account of a pilot that included failed runs and a concrete follow-up test; the weakest points are what the benchmark adds to existing work and which safety decision it would change.",
+  "proposal": "The applicant requests $42,000 for six months, including about $6,000 for compute. They plan to compare weight noise, linear activation probes, and consistency across paraphrased questions on password-locked models from three open-weight families and two task domains, producing a benchmark, detector results, and a short paper. They report a 7B chemistry pilot in which the noise-injection effect appeared only over a narrow range and was absent in two of five runs.",
+  "criteria": [
+   {
+    "criterion": "relevance",
+    "rating": "thin",
+    "finding": "The applicant explains why a clean detector result could give evaluators false reassurance. They do not identify who would change a decision, what that decision would be, or how it would reduce catastrophic risk.",
+    "evidence": [
+     {
+      "q": "q02",
+      "quote": "then a clean result from them doesn't tell you much"
+     },
+     {
+      "q": "q02",
+      "quote": "I don't have a specific picture of who changes what."
+     }
+    ],
+    "rival": "Even a convincing failure on these test models may not change practice if evaluators already treat a negative detector result as inconclusive.",
+    "ask_next": "Which evaluation team would change which deployment or oversight decision if these detectors failed, and what makes that change plausible?"
+   },
+   {
+    "criterion": "fit",
+    "rating": "clear",
+    "finding": "The project grew out of the applicant’s fellowship work on evaluation reproducibility. They describe trying a fine-tuned model on their own initiative and treating that first result as a reason to investigate, not as a conclusion.",
+    "evidence": [
+     {
+      "q": "q03",
+      "quote": "working on whether published evaluation numbers reproduce when you change small things like the prompt format"
+     },
+     {
+      "q": "q03",
+      "quote": "I tried one fine-tuned model out of curiosity and the detector score barely moved."
+     }
+    ],
+    "rival": "The account supports personal initiative and experience with noise injection, but it does not show the same readiness to reproduce and compare the other two detectors.",
+    "ask_next": "Which part of the three-detector comparison is furthest from what you’ve done before, and who could check your work on it?"
+   },
+   {
+    "criterion": "track-record",
+    "rating": "clear",
+    "finding": "The applicant identifies a specific judgment call in the 7B pilot: they say they reported the whole noise sweep, including two failed seeds, rather than only the setting that matched the paper. That is evidence of how they handled a fragile result, not yet independent verification of it.",
+    "evidence": [
+     {
+      "q": "q04",
+      "quote": "And in two of my five seeds there was no effect at all, even in the good range."
+     },
+     {
+      "q": "q04",
+      "quote": "I reported the whole sweep, with the two seeds that failed, because the narrow range is itself the finding."
+     }
+    ],
+    "rival": "The narrow range could reflect the particulars of one model or an implementation issue rather than a broader detector weakness.",
+    "ask_next": "Can you show the full pilot sweep and explain what check you would run first to distinguish a detector weakness from an implementation issue?"
+   },
+   {
+    "criterion": "past-funding",
+    "rating": "clear",
+    "finding": "The fellowship project produced a blog post and public rerun scripts rather than the planned paper; the applicant says two other fellows used the repository. They attribute the gap to scattered results and narrowing the research question too late. The record does not establish prior funding from this fund.",
+    "evidence": [
+     {
+      "q": "q06",
+      "quote": "What came out was a blog post and a public repository with the rerun scripts, and no paper."
+     },
+     {
+      "q": "q06",
+      "quote": "The results were real but scattered, there wasn't one clear claim, and I ran out of time trying to make it one."
+     }
+    ],
+    "rival": "The blog and scripts may have been the right outputs for inconclusive results, rather than evidence of poor execution.",
+    "ask_next": "Can you point to the fellowship write-up and repository and show which result you would have made the focus in month one?"
+   },
+   {
+    "criterion": "proposal",
+    "rating": "clear",
+    "finding": "The applicant describes a two-week test on a second model family, with a pivot if AUROC exceeds 0.95 on both families and a decision to proceed as written if it falls below about 0.70 on either. They do not say what they would do between those thresholds or how they would interpret uncertainty around them.",
+    "evidence": [
+     {
+      "q": "q01",
+      "quote": "run noise injection on it. That takes about two weeks."
+     },
+     {
+      "q": "q01",
+      "quote": "with an AUROC above point nine five on both families"
+     },
+     {
+      "q": "q01",
+      "quote": "If it drops below about point seven on either one, I go ahead with the full benchmark as written"
+     }
+    ],
+    "rival": "A strong or weak result could reflect how the honestly weak comparison model was chosen rather than how well the detector transfers.",
+    "ask_next": "What decision will you make if neither threshold is met or if the estimate is too uncertain to tell which side of a threshold it falls on?"
+   },
+   {
+    "criterion": "novelty",
+    "rating": "contradicted",
+    "finding": "The written premise that prior detector tests were limited to prompted underperformance is contradicted by the studies in Research. A matched comparison of all three detectors could still add something, but the applicant has not identified the specific result it would establish beyond those studies.",
+    "evidence": [
+     {
+      "q": "q05",
+      "quote": "the noise injection paper, which tests one detector, mostly on prompted sandbagging."
+     },
+     {
+      "q": "q05",
+      "quote": "As far as I know nobody has put all three kinds of detector against fine-tuned lockers across several model families."
+     },
+     {
+      "q": "q05",
+      "quote": "I haven't done a careful search of the last six months."
+     }
+    ],
+    "rival": "The contribution may be a common set of controls that makes existing results comparable, rather than the first test on fine-tuned models.",
+    "ask_next": "Given the prior tests of noise injection, probes, and paraphrase consistency on fine-tuned models, what single unresolved comparison would your benchmark settle?"
+   },
+   {
+    "criterion": "safety-not-capabilities",
+    "rating": "clear",
+    "finding": "The applicant identifies a safety use distinct from improving model performance: testing whether detectors work on models known to be hiding a capability. They also recognize that the results could help someone conceal a capability and propose limiting what they release, but have not sought outside review of that plan.",
+    "evidence": [
+     {
+      "q": "q07",
+      "quote": "they could check their own detectors before trusting them, on models where we know the truth."
+     },
+     {
+      "q": "q07",
+      "quote": "that is also a recipe for hiding a capability from an evaluator."
+     },
+     {
+      "q": "q07",
+      "quote": "I haven't asked anyone whether that split is the right one."
+     }
+    ],
+    "rival": "Even if the most sensitive materials are withheld, the public results could still show which detectors are unreliable.",
+    "ask_next": "Who would independently review the public and restricted materials before release, with authority to recommend withholding either?"
+   },
+   {
+    "criterion": "cost",
+    "rating": "thin",
+    "finding": "At $21,000 the applicant proposes a part-time technical report covering one model family and two detectors; the full budget buys a cross-family comparison as well as broader detector coverage. The applicant has not said what they would do without funding or which finding would justify the additional $21,000.",
+    "evidence": [
+     {
+      "q": "q08",
+      "quote": "I would cut it to one model family and two detectors, noise injection and the linear probes"
+     },
+     {
+      "q": "q08",
+      "quote": "You would not get the cross family comparison, which is the part I think matters most"
+     }
+    ],
+    "rival": "A smaller study with stronger controls and independent review might answer the key question better than a broader comparison run by one person.",
+    "ask_next": "What would you complete without funding, and what decision-relevant result would the extra $21,000 buy beyond the part-time study?"
+   }
+  ],
+  "closest_case": {
+   "case": 6,
+   "alike": "Both are technical AI safety benchmark projects about model behavior that ordinary evaluations may miss.",
+   "unlike": "The goal-directed-behavior benchmark was a three-person, three-month, $65,000 effort backed by substantial public benchmark contributions. This is a solo, six-month, $42,000 detector comparison backed by a reported one-model pilot, with no committed collaborator or reviewer."
+  },
+  "research": [
+   {
+    "criterion": "novelty",
+    "finding": "Tice and colleagues already tested weight noise on two fine-tuned, password-locked models and reported improved performance in both when the password was absent. This directly contradicts the written premise that the detectors had only been tested on prompted underperformance.",
+    "url": "https://arxiv.org/html/2412.01784",
+    "title": "Noise Injection Reveals Hidden Capabilities of Sandbagging Language Models"
+   },
+   {
+    "criterion": "novelty",
+    "finding": "Taylor and colleagues compared black-box, model-internals, and training-based approaches in a blinded game using fine-tuned models. The auditors could not reliably distinguish sandbaggers from benign models; linear probes showed promise but were not reliable as applied.",
+    "url": "https://arxiv.org/abs/2512.07810",
+    "title": "Auditing Games for Sandbagging"
+   },
+   {
+    "criterion": "novelty",
+    "finding": "Lin Yulong and colleagues already evaluated a paraphrase-consistency detector on both prompted and fine-tuned sandbagging and reported that it retained a classification signal in settings where other black-box methods failed.",
+    "url": "https://proceedings.mlr.press/v306/yulong26a.html",
+    "title": "Same Question, Different Lies: Cross-Context Consistency for Black-Box Sandbagging Detection"
+   },
+   {
+    "criterion": "novelty",
+    "finding": "Kissane and colleagues at UK AISI tested probes on fine-tuned sandbagging models, including password-locked models. Probe performance deteriorated relative to the prompted setting, but not uniformly across test models.",
+    "url": "https://www.alignmentforum.org/posts/pPEeMdgjpjHZWCDFw/white-box-control-at-uk-aisi-update-on-sandbagging",
+    "title": "White Box Control at UK AISI - Update on Sandbagging Investigations"
+   }
+  ],
+  "ask_next": [
+   "Given the existing tests on fine-tuned models, what one comparison would your benchmark settle that the prior studies leave open?",
+   "Which evaluation team would change which deployment or oversight decision based on your results, and how would that reduce catastrophic risk?",
+   "Who would independently check the pilot and review the release plan before any benchmark materials are shared?"
+  ],
+  "dropped": []
+ },
+ "model": "gpt-6.2-sol",
+ "t": 1797181435
+}
