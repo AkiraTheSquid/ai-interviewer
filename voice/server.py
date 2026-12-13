@@ -1042,6 +1042,35 @@ def review_judgment(request: Request, body: JudgmentIn, sid: str = Query(max_len
     return mine
 
 
+class FinalIn(BaseModel):
+    call: int = Field(ge=CALL_MIN, le=CALL_MAX)
+    why: str = Field(min_length=1, max_length=1000)
+
+
+@app.post("/api/review/final")
+def review_final(request: Request, body: FinalIn, sid: str = Query(max_length=64)) -> dict:
+    """The reviewer's call after reading Del's memo. The first call stays as it was, so the
+    page can show whether the memo moved them. Once only, like the first."""
+    me = _reviewer(request)
+    recs = _records(_sid_ok(sid))
+    if "memo" not in _memo_view(sid, recs):
+        raise HTTPException(status.HTTP_409_CONFLICT, "There is no memo to have read yet.")
+    why = body.why.strip()
+    if not why:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Say in a line why.")
+    key = _reviewer_key(me)
+    with _judging:
+        all_ = _judgments(sid)
+        mine = all_.get(key)
+        if not mine:
+            raise HTTPException(status.HTTP_409_CONFLICT, "Record your first call before your final one.")
+        if mine.get("final"):
+            raise HTTPException(status.HTTP_409_CONFLICT, "You have already made your final call on this interview.")
+        mine = {**mine, "final": {"call": body.call, "why": why, "t": round(time.time(), 3)}}
+        _put(_judgment_file(sid), {**all_, key: mine})
+    return mine
+
+
 app.mount("/", StaticFiles(directory=ROOT / "static", html=True), name="static")
 
 

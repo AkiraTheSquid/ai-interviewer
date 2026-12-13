@@ -417,6 +417,31 @@ def test_the_reviewer_judges_before_the_memo_is_sent():
     assert not any(r["k"].startswith("judg") for r in server._records(sid))
 
 
+def test_the_final_call_comes_after_the_memo_and_leaves_the_first_as_it_was():
+    fresh_limits()
+    final = lambda sid, **over: c.post(f"/api/review/final?sid={sid}", json={"call": 1, "why": "Memo was fair.", **over})   # noqa: E731
+    early = c.post("/api/voice/session").json()["sid"]
+    answer(early, IDS[0])
+    assert final(early).status_code == 409   # no memo to have read
+    sid = c.post("/api/voice/session").json()["sid"]
+    for q in IDS:
+        answer(sid, q)
+    assert wait_for(lambda: server._memo_file(sid).is_file())
+    assert wait_for(lambda: not server._is_writing(sid))
+    assert final(sid).status_code == 409   # first call first
+    first = judge(sid, call=3).json()
+    for bad in ({"call": 6}, {"call": -6}, {"why": "   "}, {"why": ""}, {"why": "x" * 1001}):
+        assert final(sid, **bad).status_code == 422, bad
+    r = final(sid, call=-1, why="  The budget does not add up.  ")
+    assert r.status_code == 200, r.text
+    mine = r.json()
+    assert {k: v for k, v in mine.items() if k != "final"} == first   # the first call is untouched
+    assert mine["final"]["call"] == -1 and mine["final"]["why"] == "The budget does not add up."
+    assert final(sid, call=2).status_code == 409   # once only
+    assert judge(sid, call=0).status_code == 409   # and the first still cannot move
+    assert c.get(f"/api/review/interview?sid={sid}").json()["mine"] == mine
+
+
 def test_memos_are_limited_per_hour():
     fresh_limits()
     sid = c.post("/api/voice/session").json()["sid"]

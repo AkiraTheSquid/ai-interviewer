@@ -217,11 +217,11 @@ a { color: var(--del-text); }
   background: var(--text-primary); color: var(--bg); border-color: var(--text-primary);
 }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.judge textarea {
+.judge textarea, .final textarea {
   width: 100%; resize: vertical; font: inherit; color: inherit; padding: 10px 12px; border-radius: 10px;
   border: 1px solid var(--border-strong); background: var(--card);
 }
-.judge textarea:focus-visible, .call:focus-visible, .pick:focus-visible { outline: 2px solid var(--del-text); outline-offset: 2px; }
+.judge textarea:focus-visible, .final textarea:focus-visible, .call:focus-visible, .pick:focus-visible { outline: 2px solid var(--del-text); outline-offset: 2px; }
 .marks { margin-top: 14px; }
 .marks summary { cursor: pointer; color: var(--text-secondary); font-size: 14px; }
 .mark-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--border-subtle); font-size: 14px; }
@@ -287,4 +287,36 @@ a { color: var(--del-text); }
   display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; vertical-align: 1px;
   font: 600 10.5px/1.6 var(--sans); font-style: normal; letter-spacing: 0.02em; color: var(--text-muted);
   border: 1px solid var(--border-subtle);
+}
+
+/* The final call, after the memo: the first call is outlined on the scale. */
+.final .call[data-first="1"] { box-shadow: inset 0 0 0 2px var(--del-text); }
+.final .call[data-first="1"][aria-pressed="true"] { box-shadow: none; }
+.final textarea { margin-top: 10px; }
+.final .moved { font-size: 14px; color: var(--text-secondary); }
+.final.is-moved .moved { color: var(--del-text); font-weight: 600; }
+.mine-final { margin: 6px 0 0; font-size: 14px; color: var(--text-secondary); }
+
+/* Copy / Print, beside "Del's memo". */
+.memo-tools { margin-left: auto; display: inline-flex; gap: 6px; }
+.tool {
+  padding: 3px 10px; border-radius: 999px; cursor: pointer; letter-spacing: 0; text-transform: none;
+  font: 500 12px/1.5 var(--sans); color: var(--text-secondary); background: transparent; border: 1px solid var(--border-subtle);
+}
+.tool:hover { color: var(--text-primary); border-color: var(--border-strong); }
+.tool:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Print: the memo column alone, on white, whatever the theme. */
+@media print {
+  html:not(#print) {
+    --bg: #fff; --card: #fff; --card-2: #f3f4f6; --text-primary: #111; --text-secondary: #333; --text-muted: #555;
+    --del-text: #3b2fb0; --border-subtle: #ccc; --border-strong: #999; color-scheme: light;
+    --good: #12703a; --good-rgb: 18 112 58; --warn: #8a5100; --warn-rgb: 154 91 0; --bad: #b3261e; --bad-rgb: 179 38 30;
+  }
+  .top, .back, .ans-col, .memo-tools, .project, form.memo, .memo-foot button, .memo-foot .err, .qref, .err, .crit details { display: none !important; }
+  .page, .cols { display: block !important; max-width: none !important; padding: 0 !important; margin: 0 !important; }
+  .memo-col { position: static !important; max-height: none !important; overflow: visible !important; }
+  .memo { box-shadow: none !important; break-inside: auto; }
+  .crit { break-inside: avoid; }
+  a { color: inherit; }
 }

@@ -105,7 +105,7 @@
     let d;
     try { d = await api(`/api/review/interview?sid=${encodeURIComponent(sid)}`); } catch (e) { return failed(e); }
     const json = JSON.stringify(d);
-    if (json !== lastJson && !playing() && !document.querySelector("form.judge[data-dirty]")) {
+    if (json !== lastJson && !playing() && !document.querySelector("form[data-dirty]")) {
       lastJson = json;
       const scroll = [window.scrollY, document.querySelector(".memo-col")?.scrollTop || 0];
       const opened = new Set([...document.querySelectorAll("details[open][data-k]")].map((x) => x.dataset.k));
@@ -129,7 +129,7 @@
             h("span", `${d.n} of ${d.total} answered`), h("span", kind))),
         chip(st)),
       ...(d.project ? [h("details.project", { data: { k: "project" } }, h("summary", "Their written description"), h("p", d.project))] : []),
-      h("div.cols", h("div.memo-col", memoPanel(d)), h("div", answers(d))));
+      h("div.cols", h("div.memo-col", memoPanel(d)), h("div.ans-col", answers(d))));
   }
 
   function memoPanel(d) {
@@ -140,7 +140,8 @@
         h("div", h("b", "No memo for this interview"), "It used the old fixed questions, which are tied to no funder's criteria."));
     }
     if (!d.mine) return judgePanel(d);
-    return [yourCall(d), m.state === "ready" ? differ(d, m.memo) : null, memoState(d, m, answered)];
+    return [yourCall(d), m.state === "ready" ? differ(d, m.memo) : null, memoState(d, m, answered),
+      m.state === "ready" || d.mine.final ? finalCall(d) : null];
   }
 
   function memoState(d, m, answered) {
@@ -239,7 +240,62 @@
       h("div.memo-kicker", h("span.top-dot", { "aria-hidden": "true" }), "Your judgment"),
       h("p.mine-line", h("b.call-big", signed(j.call)), " · decided by ", j.drivers.map((id) => critName(d, id)).join(" and ")),
       h("p", j.why),
-      h("p.muted", `Recorded ${ago(j.t)}, before Del's memo was shown.`));
+      h("p.muted", `Recorded ${ago(j.t)}, before Del's memo was shown.`),
+      j.final ? h("p.mine-final", "Final call after the memo: ", h("b", signed(j.final.call)), " ", moved(j)) : null);
+  }
+
+  const moved = (j) => (j.final.call === j.call ? "(unchanged)" : `(changed from ${signed(j.call)})`);
+
+  /* After the memo: the reviewer's final call. The first stays on record beside it, so the
+     page shows whether Del's memo moved them, and by how much. */
+  function finalCall(d) {
+    const j = d.mine;
+    if (j.final) {
+      const same = j.final.call === j.call;
+      return h("section.memo.final" + (same ? "" : ".is-moved"), { id: "final", "aria-label": "Your final call" },
+        h("div.memo-kicker", h("span.top-dot", { "aria-hidden": "true" }), "Your final call"),
+        h("p.mine-line", h("b.call-big", signed(j.final.call)), " ",
+          same ? h("span.moved", "Unchanged from your first call") : h("span.moved", `Changed from ${signed(j.call)}, your first call`)),
+        h("p", j.final.why),
+        h("p.muted", `Recorded ${ago(j.final.t)}, after reading Del's memo.`));
+    }
+    const [lo, hi] = d.scale || [-5, 5];
+    const v = { call: null };
+    const why = h("textarea", { rows: 2, maxlength: 1000, placeholder: "What, if anything, the memo changed for you", "aria-label": "Why" });
+    const err = h("p.err", { hidden: true });
+    const save = h("button.pill-btn.go", { type: "submit", disabled: true }, "Save final call");
+    const form = h("form.memo.final", { id: "final", "aria-label": "Your final call" });
+    const touched = () => { form.dataset.dirty = "1"; save.disabled = v.call == null || !why.value.trim(); };
+    const calls = h("div.call-row", { role: "group", "aria-label": "Your final call" },
+      Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map((n) => {
+        const b = h("button.call", { type: "button", "aria-pressed": "false", data: n === j.call ? { first: "1" } : {}, title: n === j.call ? "Your first call" : null,
+          onclick: () => { v.call = n; calls.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); touched(); } }, signed(n));
+        return b;
+      }));
+    why.addEventListener("input", touched);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      save.disabled = true;
+      err.hidden = true;
+      try {
+        await api(`/api/review/final?sid=${encodeURIComponent(d.sid)}`, { method: "POST", headers: { ...WRITE, "Content-Type": "application/json" },
+          body: JSON.stringify({ call: v.call, why: why.value.trim() }) });
+        delete form.dataset.dirty;
+        lastJson = "";
+        await one(d.sid);
+        const f = document.getElementById("final");
+        if (f) f.scrollIntoView({ block: "nearest" });
+      } catch (x) {
+        err.textContent = x.message || "That did not work.";
+        err.hidden = false;
+        save.disabled = false;
+      }
+    });
+    form.append(
+      h("div.memo-kicker", h("span.top-dot", { "aria-hidden": "true" }), "Your final call"),
+      h("p.muted", `Now that you have read Del's memo. Your first call (${signed(j.call)}, outlined) stays on record beside it.`),
+      calls, why, h("div.judge-go", save), err);
+    return form;
   }
 
   /* Where the reviewer and Del point different ways: a criterion the reviewer marked
@@ -298,7 +354,7 @@
     const qn = Object.fromEntries(d.questions.map((q) => [q.id, q.n]));
     const ref = (q) => h("button.qref", { type: "button", onclick: () => hit(q), "aria-label": `Go to answer ${qn[q]}` }, `Q${qn[q] ?? "?"}`);
     const kids = [
-      h("div.memo-kicker", h("span.top-dot", { "aria-hidden": "true" }), "Del's memo"),
+      h("div.memo-kicker", h("span.top-dot", { "aria-hidden": "true" }), "Del's memo", tools(d, M)),
       h("p.memo-line", M.headline),
       h("h3", "What they propose"), h("p", M.proposal),
       h("h3", "Criterion by criterion"),
@@ -341,6 +397,38 @@
       m.failed ? h("p.err", "The last try to write it again failed; this is the earlier memo.") : null,
       h("div", writeButton(d, "Write it again", false))));
     return h("section.memo", { "aria-label": "Del's memo" }, kids);
+  }
+
+  /* Copy (plain text, for an email or a doc) and Print (the memo column alone, review.css @media print). */
+  function tools(d, M) {
+    const copy = h("button.tool", { type: "button", onclick: async () => {
+      try { await navigator.clipboard.writeText(memoText(d, M)); copy.textContent = "Copied"; }
+      catch (_) { copy.textContent = "Copy failed"; }
+      setTimeout(() => { copy.textContent = "Copy"; }, 1800);
+    } }, "Copy");
+    return h("span.memo-tools", copy, h("button.tool", { type: "button", onclick: () => window.print() }, "Print"));
+  }
+
+  function memoText(d, M) {
+    const nameOf = Object.fromEntries((d.criteria || []).map((c) => [c.id, c.name]));
+    const qn = Object.fromEntries(d.questions.map((q) => [q.id, q.n]));
+    const j = d.mine, out = [];
+    out.push(`Del's memo: ${d.who ? `${d.who.name} <${d.who.email}>` : "interview"}`, M.headline, "");
+    if (j) {
+      out.push(`Your first call: ${signed(j.call)} (decided by ${j.drivers.map((id) => nameOf[id] || id).join(" and ")}). ${j.why}`);
+      if (j.final) out.push(`Your final call: ${signed(j.final.call)} ${moved(j)}. ${j.final.why}`);
+      out.push("");
+    }
+    out.push("What they propose", M.proposal, "", "Criterion by criterion (quotes are self-reported, not checked)");
+    for (const c of M.criteria) {
+      out.push("", `${nameOf[c.criterion] || c.criterion}: ${RATING[c.rating] || c.rating}`, c.finding);
+      for (const e of c.evidence) out.push(`  "${e.quote}" (Q${qn[e.q] ?? "?"}, self-reported)`);
+      out.push(`Another reading: ${c.rival}`, `Ask: ${c.ask_next}`);
+    }
+    out.push("", "Ask next", ...M.ask_next.map((a) => `- ${a}`));
+    if (M.research.length) out.push("", "From the web", ...M.research.map((r) => `- ${r.finding} ${r.url}`));
+    out.push("", "No score: Del rates each criterion and a person makes the call.");
+    return out.join("\n");
   }
 
   function answers(d) {
