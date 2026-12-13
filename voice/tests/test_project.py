@@ -234,6 +234,112 @@ def test_the_framework_is_the_funders_criteria_in_their_words():
     assert len(f["human_only"]) == len(EV.get("human_only") or []) and f["cases"] == len(EV.get("cases") or [])
 
 
+def test_reviewers_weigh_the_criteria_and_the_memo_follows():
+    fresh_limits()
+    ids = [x["id"] for x in EV["criteria"]]
+
+    def put(criteria):
+        return c.post("/api/review/framework", json={"criteria": criteria})
+
+    def one():
+        return c.get(f"/api/review/interview?sid={sid}").json()
+
+    sid = c.post("/api/voice/session").json()["sid"]
+    for q in IDS:
+        answer(sid, q)
+    assert wait_for(lambda: server._memo_file(sid).is_file()) and wait_for(lambda: not server._is_writing(sid))
+    assert judge(sid).status_code == 200
+    try:
+        assert one()["memo"]["tune"] == {} and one()["memo"]["stale"] is False
+        r = put({ids[0]: {"weight": "high", "looks_for": "  A result\n someone else could rerun. "},
+                 ids[1]: {"weight": "ignore"}, ids[2]: {"weight": "normal"}})
+        f = r.json()
+        assert r.status_code == 200 and f["changed"]["t"], r.text
+        assert [(x["weight"], x["looks_for"]) for x in f["criteria"][:3]] == [
+            ("high", "A result someone else could rerun."), ("ignore", ""), ("normal", "")]
+        assert [x["says"] for x in f["criteria"]] == [x["says"] for x in EV["criteria"]]   # the funder's words stay theirs
+        tune = {ids[0]: {"weight": "high", "looks_for": "A result someone else could rerun."},
+                ids[1]: {"weight": "ignore", "looks_for": ""}}
+        assert server._tune() == tune
+        got = one()
+        assert got["memo"]["stale"] is True and len(got["criteria"]) == N   # the memo on the page was written before the change
+        assert c.post(f"/api/review/memo?sid={sid}").status_code == 200
+        assert wait_for(lambda: not server._is_writing(sid) and (server._read(server._memo_file(sid)) or {}).get("tune") == tune)
+        got = one()["memo"]
+        assert got["stale"] is False and got["tune"] == tune
+        # the one set aside is not rated
+        assert [x["criterion"] for x in got["memo"]["criteria"]] == [i for i in ids if i != ids[1]]
+        for bad in ({"nope": {"weight": "high"}}, {i: {"weight": "ignore"} for i in ids}, {ids[0]: {"weight": "most"}},
+                    {ids[0]: {"looks_for": "x" * (server.LOOKS_FOR_MAX + 1)}}):
+            assert put(bad).status_code == 422, bad
+        assert server._tune() == tune   # a refused change changes nothing
+    finally:
+        assert put({}).status_code == 200   # back to the funder's own, for the tests after this one
+    assert c.get("/api/review/framework").json()["changed"] is None and server._tune() == {}
+    assert one()["memo"]["stale"] is True   # and the memo written with their settings now says so
+    fresh_limits()
+
+
+def test_the_proposal_link_reaches_the_reviewer_who_rates_it_and_the_model_never_reads_it():
+    fresh_limits()
+    read = []
+
+    async def model(project):
+        read.append(project)
+        return about_my_project()
+
+    doc = "https://docs.google.com/document/d/abc123/edit"
+    with stand_in(model):
+        sid = c.post("/api/voice/project", json={"text": PROJECT, "proposal": f"  {doc}  "}).json()["sid"]
+        bare = c.post("/api/voice/project", json={"text": PROJECT, "proposal": "docs.google.com/document/d/x"}).json()["sid"]
+        # not a web address: nothing starts, and the model is not asked
+        for bad in ("javascript:alert(1)", "my proposal", "https://", "https://example.org/my proposal"):
+            assert c.post("/api/voice/project", json={"text": PROJECT, "proposal": bad}).status_code == 422, bad
+    assert read == [PROJECT, PROJECT]   # the link is the reviewer's to open: Del does not read it
+    server._desk_file("open").unlink(missing_ok=True)
+    row = {x["sid"]: x for x in c.get("/api/review/interviews").json()["interviews"]}
+    assert (row[sid]["proposal"], row[sid]["rating"]) == (doc, None)
+    assert row[bare]["proposal"] == "https://docs.google.com/document/d/x"   # pasted without https://
+    assert c.get(f"/api/review/interview?sid={sid}").json()["application"] == {"proposal": doc}
+    # the reviewer's own rating of the document, theirs to change or take back
+    rate = lambda n: c.post(f"/api/review/desk?sid={sid}", json={"rating": n})   # noqa: E731
+    assert rate(4).json()["rating"] == 4
+    assert {x["sid"]: x for x in c.get("/api/review/interviews").json()["interviews"]}[sid]["rating"] == 4
+    assert c.post(f"/api/review/desk?sid={sid}", json={"note": "Clear plan."}).json()["rating"] == 4   # a note leaves it
+    assert rate(6).status_code == 422 and rate(-1).status_code == 422
+    assert rate(0).json()["rating"] is None
+    assert c.get(f"/api/review/interview?sid={sid}").json()["desk"]["rating"] is None
+
+
+def test_a_reviewers_notes_and_shortlist_are_their_own_and_in_their_order():
+    def desk(sid, **body):
+        return c.post(f"/api/review/desk?sid={sid}", json=body)
+
+    server._desk_file("open").unlink(missing_ok=True)
+    a, b = (c.post("/api/voice/session").json()["sid"] for _ in range(2))
+    answer(a, IDS[0])
+    assert c.get(f"/api/review/interview?sid={a}").json()["desk"] == {"note": "", "t": None, "rank": None, "of": 0,
+                                                                     "rating": None}
+    r = desk(a, note="  Strong pilot; check who takes over.  ", considering=True).json()
+    assert (r["note"], r["rank"], r["of"]) == ("Strong pilot; check who takes over.", 1, 1) and r["t"]
+    assert desk(b, considering=True).json()["rank"] == 2
+    assert desk(b, move=-1).json()["rank"] == 1 and desk(b, move=-1).json()["rank"] == 1   # first stays first
+    rows = {x["sid"]: x for x in c.get("/api/review/interviews").json()["interviews"]}
+    assert (rows[a]["rank"], rows[a]["noted"], rows[b]["rank"], rows[b]["noted"]) == (2, True, 1, False)
+    assert desk(a).json()["note"] == "Strong pilot; check who takes over."   # what is not sent does not change
+    # Theirs alone: not in what the memo is written from, not on another reviewer's desk.
+    assert "pilot" not in json.dumps(server._sitting(a)) and "pilot" not in json.dumps(server._records(a))
+    assert server._on_desk(server._desk("r999"), a) == {"note": "", "t": None, "rank": None, "of": 0, "rating": None}
+    assert desk(b, considering=False).json()["rank"] is None and desk(a).json() | {"t": 0} == {
+        "note": "Strong pilot; check who takes over.", "t": 0, "rank": 1, "of": 1, "rating": None}   # the order closes up
+    assert desk(a, note="  ").json()["note"] == ""   # emptied: the note is gone
+    assert not next(x for x in c.get("/api/review/interviews").json()["interviews"] if x["sid"] == a)["noted"]
+    assert desk("x" * 32).status_code == 404 and desk(a, move=2).status_code == 422
+    assert desk(a, note="x" * (server.NOTE_MAX + 1)).status_code == 422
+    assert desk(a, considering=False).status_code == 200
+    server._desk_file("open").unlink(missing_ok=True)
+
+
 def test_a_description_that_is_too_short_or_too_long_starts_nothing():
     fresh_limits()
     before = len(list((server.DATA / "sessions").glob("*.jsonl")))

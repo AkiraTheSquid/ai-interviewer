@@ -171,6 +171,8 @@
       const name = input(80, "First and last name");
       name.autocomplete = "name";
       const title = input(140, "A few words"), funding = input(60, "$30,000"), duration = input(60, "4 months");
+      const proposal = input(500, "https://docs.google.com/\u2026");
+      proposal.type = "url"; proposal.inputMode = "url";
       const links = el("textarea", "ap-in");
       links.rows = 2; links.maxLength = 1000; links.placeholder = "https://\u2026";
       const go = el("button", "pj-go", "Prepare my interview");
@@ -189,13 +191,14 @@
           el("div", "ap-row", field("ap-name", "Your name", name), field("ap-title", "Project title", title)),
           field("ap-text", "Short description", box),
           el("div", "ap-row", field("ap-funding", "Funding requested", funding), field("ap-duration", "Duration", duration)),
+          field("ap-proposal", "Proposal link", proposal, "Optional. A Google Doc the reviewer can comment on."),
           field("ap-links", "Links", links, "Optional, one per line. For the reviewer: Del does not open them."),
           err, foot));
       for (const b of [go, skip]) b.type = "button";
       const done = (sid) => { screen.remove(); resolve(sid || null); };
       const busy = (on) => {
         go.disabled = skip.disabled = on;
-        for (const f of [box, name, title, funding, duration, links]) f.readOnly = on;
+        for (const f of [box, name, title, funding, duration, proposal, links]) f.readOnly = on;
         go.textContent = on ? "Del is reading your project…" : "Prepare my interview";
         screen.dataset.busy = on ? "1" : "0";
       };
@@ -210,7 +213,7 @@
         }
         busy(true);
         try {
-          const r = await fetch("/api/voice/project", { method: "POST", headers: WRITE, body: JSON.stringify({ text, name: name.value, title: title.value, funding: funding.value, duration: duration.value, links: links.value }) });
+          const r = await fetch("/api/voice/project", { method: "POST", headers: WRITE, body: JSON.stringify({ text, name: name.value, title: title.value, funding: funding.value, duration: duration.value, links: links.value, proposal: proposal.value }) });
           if (r.ok) {
             const s = await r.json();
             // The orb goes on from this sitting; "?new=1" would make it start another.

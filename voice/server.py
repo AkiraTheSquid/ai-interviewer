@@ -61,6 +61,8 @@ or anyone with sign-in off) read interviews, live or finished, at /review:
     GET  /api/review/interview?sid=    one interview: questions, answers, memo
     GET  /api/review/audio?sid=&f=     one answer's recording
     POST /api/review/memo?sid=         write (or write again) the memo now
+    POST /api/review/desk?sid=         the reviewer's own note, "considering" mark and order
+    POST /api/review/framework         how the reviewers weigh the funder's criteria
 
 Every write must carry the header X-Requested-With: del-voice (a page on
 another site cannot add it).
@@ -94,7 +96,7 @@ import time
 import wave
 from collections import deque
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import FastAPI, File, HTTPException, Query, Request, Response, UploadFile, status
 from fastapi.responses import FileResponse, JSONResponse
@@ -613,9 +615,21 @@ class ProjectIn(BaseModel):
     funding: str = Field("", max_length=60)
     duration: str = Field("", max_length=60)
     links: str = Field("", max_length=1000)
+    proposal: str = Field("", max_length=500)   # a link to the written proposal (a Google Doc), for the reviewer
 
 
 LINKS_MAX = 5
+
+
+PROPOSAL_LINK = re.compile(r"^https?://[^\s/]+\.[^\s]+$", re.I)
+
+
+def _proposal_link(raw: str) -> str:
+    """The link to the written proposal as it will be opened: https:// in front of one pasted
+    without it ("docs.google.com/..."). "" when none was given. A space inside it is left
+    in, so the link is turned down, not quietly changed into another address."""
+    link = raw.strip()
+    return link if not link or re.match(r"^https?://", link, re.I) else f"https://{link}"
 
 
 def _application(body: ProjectIn) -> dict:
@@ -624,7 +638,7 @@ def _application(body: ProjectIn) -> dict:
     one = {k: " ".join(getattr(body, k).split()) for k in ("name", "title", "funding", "duration")}
     # A link is kept whole or not at all: cut short it would open nothing (the field's own limit bounds it).
     links = [" ".join(x.split()) for x in body.links.splitlines() if x.strip()][:LINKS_MAX]
-    return {k: v for k, v in {**one, "links": links}.items() if v}
+    return {k: v for k, v in {**one, "links": links, "proposal": _proposal_link(body.proposal)}.items() if v}
 
 
 def _brief(application: Optional[dict], text: str) -> str:
@@ -648,6 +662,8 @@ async def new_project(body: ProjectIn, request: Request) -> dict:
     if not FUNDER:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Questions are not written per project here.")
     text, application = body.text.strip(), _application(body)
+    if application.get("proposal") and not PROPOSAL_LINK.match(application["proposal"]):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "The proposal link is not a web address.")
     if len(text) < PROJECT_MIN:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Describe the project in at least {PROJECT_MIN} characters.")
     who = f"u{me['id']}" if me else f"ip:{_ip(request)}"
@@ -912,7 +928,7 @@ def _filled(sid: str, start: dict) -> Optional[dict]:
     return got if isinstance(got, dict) else None
 
 
-def memo_ask(sitting: dict) -> memo.Ask:
+def memo_ask(sitting: dict, evaluator: Optional[dict] = None) -> memo.Ask:
     if not FAKE:
         return memo.openai_ask(timeout=MEMO_CALL_S)
 
@@ -922,7 +938,7 @@ def memo_ask(sitting: dict) -> memo.Ask:
         return {"headline": "A test memo.", "proposal": "A test proposal.",
                 "criteria": [{"criterion": c["id"], "rating": "thin", "finding": "A test finding.",
                               "evidence": [{"q": q, "quote": quote}], "rival": "A test rival.", "ask_next": "A test question?"}
-                             for c in FUNDER[0]["criteria"]],
+                             for c in (evaluator or FUNDER[0])["criteria"]],
                 "closest_case": {"case": 0, "alike": "Alike.", "unlike": "Unlike."},
                 "research": [], "ask_next": ["What would you cut first?"]}, set()
 
@@ -956,13 +972,15 @@ def _write_memo(sid: str) -> None:
             recorded = _answer_count(recs)
             try:
                 sitting = _sitting(sid, recs)
-                kept = memo.write(FUNDER[0], memo_ask(sitting), sitting, not_an_answer=asks_again)
+                tune = _tune()   # read once: the memo records the settings it was written with
+                weighed = memo.adjusted(FUNDER[0], tune)
+                kept = memo.write(weighed, memo_ask(sitting, weighed), sitting, not_an_answer=asks_again)
             except Exception as err:
                 logger.exception("memo: could not be written for %s", sid)
                 _put(_memo_file(sid, failed=True), {"why": str(err)[:300] or type(err).__name__, "t": round(time.time(), 3)})
                 return
             _put(_memo_file(sid), {"memo": kept, "model": "fake" if FAKE else memo.MODEL, "answers": len(sitting["answers"]),
-                                   "t": round(time.time(), 3)})
+                                   "t": round(time.time(), 3), "tune": tune})
             _memo_file(sid, failed=True).unlink(missing_ok=True)
             # Begun mid-interview (a reviewer asked) and the interview ended meanwhile: the
             # finished one's memo is the one that counts, so write it again from every answer.
@@ -986,13 +1004,68 @@ def _read(f: Path) -> Optional[dict]:
 
 def _memo_view(sid: str, recs: list[dict]) -> dict:
     """{state: unavailable | none | writing | ready | failed, ...the memo file} for the reviewer.
-    `failed` with a memo: the last try to write it again failed, this is the earlier one."""
+    `failed` with a memo: the last try to write it again failed, this is the earlier one.
+    `stale`: the reviewers have changed the framework since this memo was written."""
     if not _memo_ok(next((r for r in recs if r.get("k") == "start"), {})):
         return {"state": "unavailable"}
     writing = _is_writing(sid)
     kept, failed = _read(_memo_file(sid)), _read(_memo_file(sid, failed=True))
     state = "writing" if writing else "ready" if kept else "failed" if failed else "none"
-    return {"state": state, **(kept or {}), "failed": bool(failed and not writing)}
+    return {"state": state, **(kept or {}), "failed": bool(failed and not writing),
+            "stale": bool(kept) and (kept.get("tune") or {}) != _tune()}
+
+
+# --- the reviewers' own emphasis on the funder's criteria ---------------------------------
+# The criteria and their words stay the funder's. What reviewers may change is how much
+# each one matters to them (high, normal, or set aside) and a line on what they look for.
+# One setting for the site's reviewers, since one memo per interview is read by all of them.
+LOOKS_FOR_MAX = 300
+
+
+def _tune() -> dict:
+    """{criterion id: {"weight", "looks_for"}} for the criteria the reviewers changed; {} when
+    they changed none. Read from a file each time: it is small, and a save shows at once."""
+    got = _read(DATA / "framework.json") if FUNDER else None
+    if not got or got.get("evaluator") != EVALUATOR_ID or not isinstance(got.get("criteria"), dict):
+        return {}
+    out = {}
+    for c in FUNDER[0]["criteria"]:
+        t = got["criteria"].get(c["id"])
+        if not isinstance(t, dict):
+            continue
+        weight = t.get("weight") if t.get("weight") in memo.WEIGHTS else "normal"
+        looks_for = t.get("looks_for") if isinstance(t.get("looks_for"), str) else ""
+        if weight != "normal" or looks_for:
+            out[c["id"]] = {"weight": weight, "looks_for": looks_for}
+    return out
+
+
+# --- a reviewer's own desk: notes on an application, and the ones they are considering ----
+# Private to the reviewer who wrote them: no applicant and no other reviewer is sent them,
+# and they are never given to the model. The shortlist is in the reviewer's own order.
+NOTE_MAX = 2000
+RATING_MAX = 5   # the reviewer's own rating of the written proposal, 1 to RATING_MAX; theirs to change
+_desking = threading.Lock()   # enough: one worker, as for judgments
+
+
+def _desk_file(key: str) -> Path:
+    return DATA / "reviewers" / f"{key}.json"
+
+
+def _desk(key: str) -> dict:
+    """{"notes": {sid: {"text", "t"}}, "shortlist": [sid, in the reviewer's order], "ratings": {sid: 1..RATING_MAX}}."""
+    got = _read(_desk_file(key)) or {}
+    notes, short, ratings = got.get("notes"), got.get("shortlist"), got.get("ratings")
+    return {"notes": notes if isinstance(notes, dict) else {}, "shortlist": short if isinstance(short, list) else [],
+            "ratings": ratings if isinstance(ratings, dict) else {}}
+
+
+def _on_desk(desk: dict, sid: str) -> dict:
+    """What the reviewer's page shows for one application: their note, and its place among
+    the ones they are considering (rank 1 is their first; None: not considering it)."""
+    note, short = desk["notes"].get(sid) or {}, desk["shortlist"]
+    return {"note": note.get("text") or "", "t": note.get("t"),
+            "rank": short.index(sid) + 1 if sid in short else None, "of": len(short), "rating": desk["ratings"].get(sid)}
 
 
 def _sid_ok(sid: str) -> str:
@@ -1009,6 +1082,8 @@ def review_page() -> FileResponse:
 @app.get("/api/review/interviews")
 def review_list(request: Request) -> dict:
     key = _reviewer_key(_reviewer(request))
+    desk = _desk(key)
+    rank = {sid: i + 1 for i, sid in enumerate(desk["shortlist"])}
     people = accounts.people()
     logs = sorted((DATA / "sessions").glob("*.jsonl"), key=lambda f: f.stat().st_mtime, reverse=True)[:300]
     rows = []
@@ -1019,7 +1094,8 @@ def review_list(request: Request) -> dict:
         rows.append({"sid": sid, "who": people.get(sid), "started": start.get("t"), "last": recs[-1].get("t") if recs else None,
                      "n": n, "total": len(order), "done": n >= len(order), "kind": start.get("written") or "standard",
                      "memo": _memo_view(sid, recs)["state"], "judged": key in _judgments(sid),
-                     "about": _about(sid, start), **_headline(sid, start)})
+                     "about": _about(sid, start), **_headline(sid, start),
+                     "rank": rank.get(sid), "noted": sid in desk["notes"], "rating": desk["ratings"].get(sid)})
     rows.sort(key=lambda r: r["started"] or 0, reverse=True)
     return {"interviews": rows, "funder": FUNDER[0]["name"] if FUNDER else None}
 
@@ -1031,7 +1107,8 @@ def _headline(sid: str, start: dict) -> dict:
     """The table's own columns from the application: the name the applicant gave, the
     project's title and the funding asked for."""
     filled = _filled(sid, start) or {}
-    return {"name": filled.get("name"), "title": filled.get("title"), "funding": filled.get("funding")}
+    return {"name": filled.get("name"), "title": filled.get("title"), "funding": filled.get("funding"),
+            "proposal": filled.get("proposal")}
 
 
 def _about(sid: str, start: dict) -> Optional[str]:
@@ -1051,11 +1128,50 @@ def review_framework(request: Request) -> dict:
     _reviewer(request)
     if not FUNDER:
         return {"funder": None, "criteria": [], "human_only": [], "cases": 0, "scale": [CALL_MIN, CALL_MAX]}
-    ev = FUNDER[0]
+    return _framework()
+
+
+def _framework() -> dict:
+    ev, tune = FUNDER[0], _tune()
+    saved = _read(DATA / "framework.json") or {}
     return {"funder": ev["name"], "about": ev.get("about"),
-            "criteria": [{**c, "asked": raw.get("interview"), "find_out": raw.get("find_out")}
+            "criteria": [{**c, "asked": raw.get("interview"), "find_out": raw.get("find_out"),
+                          **(tune.get(c["id"]) or {"weight": "normal", "looks_for": ""})}
                          for c, raw in zip(memo.criteria(ev), ev["criteria"], strict=True)],
-            "human_only": memo.human_only(ev), "cases": len(ev.get("cases") or []), "scale": [CALL_MIN, CALL_MAX]}
+            "human_only": memo.human_only(ev), "cases": len(ev.get("cases") or []), "scale": [CALL_MIN, CALL_MAX],
+            "changed": {"t": saved.get("t"), "by": saved.get("by")} if tune else None}
+
+
+class CriterionTune(BaseModel):
+    weight: Literal["high", "normal", "ignore"] = "normal"
+    looks_for: str = Field("", max_length=LOOKS_FOR_MAX)
+
+
+class TuneIn(BaseModel):
+    criteria: dict[str, CriterionTune] = Field(max_length=40)
+
+
+@app.post("/api/review/framework")
+def review_framework_set(request: Request, body: TuneIn) -> dict:
+    """How the reviewers weigh the funder's criteria, whole: a criterion not sent goes back
+    to normal. Memos written from now on follow it; one written before says it is out of date."""
+    me = _reviewer(request)
+    if not FUNDER:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This site has no funder's criteria to weigh.")
+    ids = [c["id"] for c in FUNDER[0]["criteria"]]
+    if not set(body.criteria) <= set(ids):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "A criterion is not one of the funder's.")
+    if all(i in body.criteria and body.criteria[i].weight == "ignore" for i in ids):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Keep at least one criterion: a memo needs something to rate.")
+    kept = {}
+    for cid in ids:
+        t = body.criteria.get(cid)
+        looks_for = " ".join(t.looks_for.split()) if t else ""   # one line: it goes into a list the model reads
+        if t and (t.weight != "normal" or looks_for):
+            kept[cid] = {"weight": t.weight, "looks_for": looks_for}
+    _put(DATA / "framework.json", {"evaluator": EVALUATOR_ID, "criteria": kept, "t": round(time.time(), 3),
+                                   "by": {"name": me["name"], "email": me["email"]} if me else None})
+    return _framework()
 
 
 @app.get("/api/review/interview")
@@ -1080,6 +1196,7 @@ def review_one(request: Request, sid: str = Query(max_length=64)) -> dict:
     out = {"sid": sid, "who": accounts.people().get(sid), "started": start.get("t"), "kind": start.get("written") or "standard",
            "n": n, "total": len(order), "done": n >= len(order), "project": _project(sid, start),
            "application": _filled(sid, start), "questions": questions, "memo": _memo_view(sid, recs)}
+    out["desk"] = _on_desk(_desk(_reviewer_key(me)), sid)
     if _memo_ok(start):
         mine = _judgments(sid).get(_reviewer_key(me))
         out["memo"] = _memo_for(sid, me, out["memo"])   # not sent, not just not drawn: the reviewer judges first
@@ -1146,6 +1263,48 @@ async def review_memo(request: Request, sid: str = Query(max_length=64)) -> dict
             raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many memos this hour.")
         start_memo(sid)
     return _memo_for(sid, me, _memo_view(sid, _records(sid)))
+
+
+class DeskIn(BaseModel):
+    note: Optional[str] = Field(None, max_length=NOTE_MAX)   # "" removes it
+    considering: Optional[bool] = None
+    move: Optional[Literal[-1, 1]] = None   # one place up (-1) or down among the ones considered
+    rating: Optional[int] = Field(None, ge=0, le=RATING_MAX)   # of the written proposal; 0 takes it back
+
+
+@app.post("/api/review/desk")
+def review_desk(request: Request, body: DeskIn, sid: str = Query(max_length=64)) -> dict:
+    """The reviewer's own note on this application, their rating of its written proposal,
+    whether they are considering it, and its place in their order. Only what is sent
+    changes. Theirs alone: see _desk."""
+    key = _reviewer_key(_reviewer(request))
+    _sid_ok(sid)
+    with _desking:
+        desk = _desk(key)
+        if body.note is not None:
+            text = body.note.strip()
+            if text:
+                desk["notes"][sid] = {"text": text, "t": round(time.time(), 3)}
+            else:
+                desk["notes"].pop(sid, None)
+        if body.rating:
+            desk["ratings"][sid] = body.rating
+        elif body.rating == 0:
+            desk["ratings"].pop(sid, None)
+        # an interview that is gone leaves the order, so ranks stay 1, 2, 3
+        short = [s for s in desk["shortlist"]
+                 if isinstance(s, str) and SID.match(s) and (DATA / "sessions" / f"{s}.jsonl").is_file()]
+        if body.considering is True and sid not in short:
+            short.append(sid)
+        elif body.considering is False and sid in short:
+            short.remove(sid)
+        if body.move and sid in short:
+            i = short.index(sid)
+            if 0 <= i + body.move < len(short):
+                short[i], short[i + body.move] = short[i + body.move], short[i]
+        desk["shortlist"] = short
+        _put(_desk_file(key), desk)
+    return _on_desk(desk, sid)
 
 
 class JudgmentIn(BaseModel):

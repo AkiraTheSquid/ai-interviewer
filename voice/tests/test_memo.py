@@ -158,6 +158,26 @@ def test_write_sends_a_bad_draft_back_once_then_gives_up():
         pass
 
 
+def test_the_reviewers_weighing_reaches_the_model_and_a_criterion_set_aside_is_not_rated():
+    tune = {IDS[0]: {"weight": "high", "looks_for": "A result someone else could rerun."},
+            IDS[1]: {"weight": "ignore", "looks_for": ""}}
+    assert memo.adjusted(EV, {}) is EV   # nothing changed: the funder's own
+    ev = memo.adjusted(EV, tune)
+    assert [c["id"] for c in ev["criteria"]] == [i for i in IDS if i != IDS[1]]
+    # the funder's words stay the funder's
+    assert "weight" not in EV["criteria"][0] and ev["criteria"][0]["says"] == EV["criteria"][0]["says"]
+    head = memo.material(ev, SITTING).split("=== APPLICANT MATERIAL ===")[0]   # the reviewers' note is not the applicant's
+    assert "the reviewers also look for: A result someone else could rerun." in head
+    assert head.count("importance to the reviewers: high") == 1 and f"- id: {IDS[1]}\n" not in head
+    assert "reviewers" not in memo.material(EV, SITTING).split("=== APPLICANT MATERIAL ===")[0].lower()
+    # A memo is held to the criteria the reviewers kept: rating one they set aside fails, leaving it out passes.
+    problems, _ = memo.check(good(), ev, SITTING, FOUND)
+    assert any(IDS[1] in p for p in problems), problems
+    less = {**good(), "criteria": [c for c in good()["criteria"] if c["criterion"] != IDS[1]]}
+    problems, kept = memo.check(less, ev, SITTING, FOUND)
+    assert problems == [] and [c["criterion"] for c in kept["criteria"]] == [i for i in IDS if i != IDS[1]], problems
+
+
 def test_the_reviewers_reference_lists_carry_their_sources():
     assert all(x["url"].startswith("https://") for x in memo.criteria(EV) + memo.cases(EV) + memo.human_only(EV))
     assert [c["id"] for c in memo.criteria(EV)] == IDS

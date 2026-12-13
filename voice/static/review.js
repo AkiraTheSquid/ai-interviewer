@@ -25,7 +25,7 @@
       else if (k === "data") Object.assign(e.dataset, v);
       else e.setAttribute(k, v === true ? "" : String(v));
     }
-    for (const k of kids.flat()) if (k != null && k !== false) e.append(k instanceof Node ? k : String(k));
+    for (const k of kids.flat(Infinity)) if (k != null && k !== false) e.append(k instanceof Node ? k : String(k));
     return e;
   }
 
@@ -69,8 +69,11 @@
       h("div.who-text", h("div.who-name", whoName(who)), who ? h("div.who-mail", who.email) : null));
   }
 
+  /* Put these on the page. A null among them is skipped: replaceChildren alone would write the word "null". */
+  const show = (...kids) => page.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false));
+
   function blank(title, text, ...more) {
-    page.replaceChildren(h("section.blank", h("span.top-dot", { "aria-hidden": "true" }), h("h2", title), h("p", text), ...more));
+    show(h("section.blank", h("span.top-dot", { "aria-hidden": "true" }), h("h2", title), h("p", text), ...more));
   }
 
   function stop() { clearTimeout(timer); timer = null; }
@@ -93,8 +96,12 @@
   });
 
   // --- the list: tabs, search, filter, sort ------------------------------------------
-  const TABS = [["judge", "To judge"], ["live", "In progress"], ["judged", "Judged"], ["all", "All"]];
+  const TABS = [["judge", "To judge"], ["live", "In progress"], ["judged", "Judged"], ["short", "Considering"], ["all", "All"]];
+  /* The reviewer's own desk: a private note on an application, whether they are considering it, its place in their order. */
+  const deskSet = (sid, body) => api(`/api/review/desk?sid=${encodeURIComponent(sid)}`,
+    { method: "POST", headers: { ...WRITE, "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const inTab = {
+    short: (it) => it.rank != null,
     judge: (it) => it.done && it.memo !== "unavailable" && !it.judged,
     live: (it) => !it.done,
     judged: (it) => it.judged,
@@ -103,14 +110,18 @@
   const FILTERS = [["any", "All statuses"], ["ready", "Memo ready"], ["writing", "Memo being written"], ["nomemo", "No memo yet"]];
   const passes = { any: () => true, ready: (it) => it.memo === "ready", writing: (it) => it.memo === "writing",
     nomemo: (it) => !["ready", "writing"].includes(it.memo) };
-  const SORTS = [["new", "Newest first"], ["old", "Oldest first"], ["name", "Name A\u2013Z"], ["most", "Most answered"]];
+  const SORTS = [["new", "Newest first"], ["old", "Oldest first"], ["name", "Name A\u2013Z"], ["most", "Most answered"], ["rated", "Your proposal rating"]];
   const name = (it) => (it.who || it.name ? whoName(person(it.who, it.name)) : "");
   const sorts = {
     new: (a, b) => (b.started || 0) - (a.started || 0),
     old: (a, b) => (a.started || 0) - (b.started || 0),
     name: (a, b) => name(a).localeCompare(name(b)) || (b.started || 0) - (a.started || 0),
     most: (a, b) => b.n - a.n || (b.started || 0) - (a.started || 0),
+    rated: (a, b) => (b.rating || 0) - (a.rating || 0) || (b.started || 0) - (a.started || 0),
   };
+  /* A link the applicant gave is opened only when it is plainly a web address. */
+  const isLink = (x) => typeof x === "string" && /^https?:\/\/\S+$/i.test(x);
+  const RATINGS = [1, 2, 3, 4, 5];
   const KIND = { project: "Their project", general: "Funder's general", standard: "Standard" };
   const day = (t) => (t ? new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "\u2014");
   const ui = { tab: null, q: "", filter: "any", sort: "new" };
@@ -143,28 +154,54 @@
       const q = ui.q.trim().toLowerCase();
       const shown = rows.filter(inTab[ui.tab]).filter(passes[ui.filter])
         .filter((it) => !q || [name(it), it.who && it.who.name, it.who && it.who.email, it.title, it.about].some((x) => x && x.toLowerCase().includes(q)))
-        .sort(sorts[ui.sort]);
+        .sort(ui.tab === "short" ? (a, b) => a.rank - b.rank : sorts[ui.sort]);   // Considering: in the reviewer's own order
       if (!shown.length) {
-        body.replaceChildren(h("p.none", q || ui.filter !== "any" ? "Nothing matches. Clear the search or the filter." : "Nothing here yet."));
+        body.replaceChildren(h("p.none", q || ui.filter !== "any" ? "Nothing matches. Clear the search or the filter."
+          : ui.tab === "short" ? "Star an application to consider it." : "Nothing here yet."));
         return;
       }
-      body.replaceChildren(h("table.table", h("thead", h("tr", ["Applicant and project", "Funding", "Questions", "Answered", "Status", "Last activity"].map((t) => h("th", t)))),
+      const last = Math.max(0, ...rows.map((it) => it.rank || 0));
+      body.replaceChildren(h("table.table", h("thead", h("tr", ["Applicant and project", "Proposal", "Funding", "Questions", "Answered", "Status", "Last activity"].map((t) => h("th", t)),
+        h("th", { "aria-label": "Considering" }))),
         h("tbody", shown.map((it) => {
+          const on = it.rank != null;
+          const act = (change) => async (e) => {   // the row's own click would open the application
+            e.stopPropagation();
+            try { await deskSet(it.sid, change); } catch (_) { /* not saved: the redraw below shows what is */ }
+            lastJson = "";
+            list();
+          };
+          const mv = (by, label, glyph, off) => h("button.mv", { type: "button", "aria-label": label, title: label, disabled: off, onclick: act({ move: by }) }, glyph);
+          const considering = h("td.desk-c",
+            ui.tab === "short" ? [mv(-1, "Move up", "\u25b2", it.rank === 1), mv(1, "Move down", "\u25bc", it.rank === last)] : null,
+            h("button.star", { type: "button", "aria-pressed": String(on), "aria-label": on ? "Stop considering" : "Consider", title: on ? "Stop considering" : "Consider",
+              onclick: act({ considering: !on }) }, on ? "\u2605" : "\u2606"));
+          // The written proposal (their own document): open it, read it there, then rate it here.
+          const rate = h("select.rate", { "aria-label": "Your rating of the proposal", title: "Your rating of the proposal",
+            onclick: (e) => e.stopPropagation(), onchange: (e) => act({ rating: Number(e.target.value) })(e) },
+            h("option", { value: "0" }, "Rate"), RATINGS.map((n) => { const o = h("option", { value: String(n) }, `${n} / 5`); o.selected = it.rating === n; return o; }));
+          const doc = isLink(it.proposal)
+            ? h("td.doc-c", h("a.doc", { href: it.proposal, target: "_blank", rel: "noopener noreferrer", onclick: (e) => e.stopPropagation() }, "Open \u2197"), rate)
+            : h("td.doc-c", h("span.dash", { "aria-label": "No proposal link" }, "\u2013"));
           // The name is a real link (keyboard, new tab, copy address); a plain click anywhere on the row opens it too.
           const open = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); go(it.sid); };
           return h("tr", { onclick: open },
-            h("td", h("div.who-text", h("a.who-name", { href: `/review?sid=${encodeURIComponent(it.sid)}` }, whoName(person(it.who, it.name))),
+            h("td", h("div.who-row", ui.tab === "short" ? h("span.rank", `#${it.rank}`) : null,
+              h("div.who-text", h("a.who-name", { href: `/review?sid=${encodeURIComponent(it.sid)}` }, whoName(person(it.who, it.name))),
               it.title || it.about ? h("div.who-about", { title: it.title || it.about }, it.title || it.about) : null,
               // The account they signed in with: always on the row when the name above is one they typed.
-              it.who && (it.name || !(it.title || it.about)) ? h("div.who-mail", { title: "The Google account they signed in with" }, it.who.email) : null)),
+              it.who && (it.name || !(it.title || it.about)) ? h("div.who-mail", { title: "The Google account they signed in with" }, it.who.email) : null))),
+            doc,
             h("td", it.funding ? h("span.fund", { title: it.funding }, it.funding) : h("span.dash", { "aria-label": "Not given" }, "\u2013")),
             h("td", KIND[it.kind] || it.kind),
             h("td.num", bars(it.n, it.total), `${it.n}/${it.total}`),
-            h("td", chip(status(it)), it.judged ? h("span.chip", { data: { s: "judged" } }, "You judged") : null),
-            h("td", h("span.date", { title: when(it.last || it.started) }, day(it.last || it.started))));
+            h("td", chip(status(it)), it.judged ? h("span.chip", { data: { s: "judged" } }, "You judged") : null,
+              it.noted ? h("span.chip", { data: { s: "judged" }, title: "You have notes on this one" }, "Notes") : null),
+            h("td", h("span.date", { title: when(it.last || it.started) }, day(it.last || it.started))),
+            considering);
         }))));
     };
-    page.replaceChildren(
+    show(
       funder ? h("p.eyebrow", funder) : null,
       h("div.ph", h("h1", "Applications"), h("span.live", "Live data")),
       tabs,
@@ -203,6 +240,7 @@
   }
 
   // --- the framework --------------------------------------------------------------------
+  const WEIGHT = [["high", "Key"], ["normal", "Normal"], ["ignore", "Set aside"]];
   async function framework() {
     stop();
     mark("framework");
@@ -212,9 +250,34 @@
     if (mine !== turn) return;
     if (!f.funder) return blank("No framework", "This site runs without a funder's criteria, so interviews use the standard questions.");
     const [lo, hi] = f.scale;
-    page.replaceChildren(
+    // How the reviewers weigh the funder's criteria: theirs to set, and Del's memos follow it.
+    const tune = Object.fromEntries(f.criteria.map((c) => [c.id, { weight: c.weight, looks_for: c.looks_for }]));
+    const said = h("span.muted", { role: "status" }, f.changed && f.changed.t ? `Changed ${ago(f.changed.t)}${f.changed.by ? ` by ${f.changed.by.name || f.changed.by.email}` : ""}` : "");
+    const save = h("button.pill-btn.go", { type: "button", disabled: true, onclick: async () => {
+      save.disabled = true;
+      try {
+        await api("/api/review/framework", { method: "POST", headers: { ...WRITE, "Content-Type": "application/json" }, body: JSON.stringify({ criteria: tune }) });
+        said.textContent = "Saved. New memos follow it.";
+      } catch (e) {
+        said.textContent = e.message || "Not saved. Try again.";
+        save.disabled = false;
+      }
+    } }, "Save");
+    const dirty = () => { save.disabled = false; said.textContent = ""; };
+    const tuner = (c, card) => {
+      const seg = h("div.seg", { role: "radiogroup", "aria-label": `How much it matters: ${c.name}` }, WEIGHT.map(([k, t]) =>
+        h("button", { type: "button", role: "radio", "aria-checked": String(tune[c.id].weight === k), data: { w: k }, onclick: () => {
+          tune[c.id].weight = k;
+          seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.w === k)));
+          card.dataset.w = k;
+          dirty();
+        } }, t)));
+      return h("div.fw-tune", seg, h("input.fw-look", { type: "text", maxlength: 300, placeholder: "What you look for (optional)",
+        "aria-label": `What you look for: ${c.name}`, value: c.looks_for, oninput: (e) => { tune[c.id].looks_for = e.target.value; dirty(); } }));
+    };
+    show(
       h("p.eyebrow", f.funder),
-      h("div.ph", h("h1", "Evaluation framework")),
+      h("div.ph", h("h1", "Evaluation framework"), h("span.fw-save", said, save)),
       f.about ? h("p.fw-about", f.about) : null,
       h("div.fw-meta",
         h("span", h("b", String(f.criteria.length)), "criteria, each rated on its own"),
@@ -222,11 +285,16 @@
         h("span", h("b", String(f.cases)), "published borderline cases to compare with"),
         h("span", h("b", "0"), "weighted scores: nothing is added up")),
       h("div.fw",
-        f.criteria.map((c, i) => h("article.fw-c",
-          h("div.fw-top", h("span.fw-n", String(i + 1).padStart(2, "0")), h("h3", c.name),
-            h("span.fw-asked", { data: { a: c.asked || "no" } }, c.asked === "yes" ? "Asked in the interview" : c.asked === "partly" ? "Partly from the interview" : "From documents")),
-          h("p.fw-says", `\u201c${c.says}\u201d `, h("a", { href: c.url, target: "_blank", rel: "noopener" }, "source")),
-          c.find_out ? h("p.fw-out", `Del listens for: ${c.find_out}`) : null)),
+        h("p.fw-left", "Set how much each one matters to you. Del\u2019s memos follow it; the interview questions stay the same."),
+        f.criteria.map((c, i) => {
+          const card = h("article.fw-c", { data: { w: c.weight } },
+            h("div.fw-top", h("span.fw-n", String(i + 1).padStart(2, "0")), h("h3", c.name),
+              h("span.fw-asked", { data: { a: c.asked || "no" } }, c.asked === "yes" ? "Asked in the interview" : c.asked === "partly" ? "Partly from the interview" : "From documents")),
+            h("p.fw-says", `\u201c${c.says}\u201d `, h("a", { href: c.url, target: "_blank", rel: "noopener" }, "source")),
+            c.find_out ? h("p.fw-out", `Del listens for: ${c.find_out}`) : null);
+          card.append(tuner(c, card));
+          return card;
+        }),
         f.human_only.length ? [h("h2", "Left to a person"), h("p.fw-left", "Del does not rate these. The funder says a person must judge them."),
           f.human_only.map((x) => h("article.fw-c", h("div.fw-top", h("h3", x.name)), h("p.fw-says", x.why, " ", h("a", { href: x.url, target: "_blank", rel: "noopener" }, "source"))))] : null));
   }
@@ -243,7 +311,7 @@
   function guide() {
     stop();
     mark("guide");
-    page.replaceChildren(
+    show(
       h("div.ph", h("h1", "Guide")),
       steps(),
       h("p.guide-more", h("a.pill-btn", { href: "/sample" }, "See a sample memo")));
@@ -288,14 +356,64 @@
 
   /* The application's short answers, as the applicant gave them: nothing here is checked.
      A link is a link only when it is plainly a web address; anything else stays text. */
-  function application(a) {
+  function application(a, d) {
     if (!a) return null;
     const row = (label, value) => (value ? [h("dt", label), h("dd", value)] : []);
-    const link = (x) => (/^https?:\/\/\S+$/i.test(x) ? h("a", { href: x, target: "_blank", rel: "noopener noreferrer" }, x) : x);
+    const link = (x, text) => (isLink(x) ? h("a", { href: x, target: "_blank", rel: "noopener noreferrer" }, text || x) : x);
+    // Their written proposal, and the reviewer's own rating of it (not on the public sample: it has no reviewer).
+    const rating = () => {
+      const seg = h("span.seg.rate-seg", { role: "radiogroup", "aria-label": "Your rating of the proposal" }, RATINGS.map((n) =>
+        h("button", { type: "button", role: "radio", "aria-checked": String(d.desk.rating === n), onclick: async () => {
+          const to = d.desk.rating === n ? 0 : n;   // the one picked, clicked again, takes it back
+          try { d.desk = { ...d.desk, ...(await deskSet(d.sid, { rating: to })) }; } catch (_) { return; }
+          seg.replaceWith(rating());
+        } }, String(n))));
+      return seg;
+    };
+    const proposal = a.proposal ? [h("dt", "Proposal"), h("dd.doc-row", link(a.proposal, "Open the proposal \u2197"),
+      d && d.desk && isLink(a.proposal) ? [h("span.muted", "Your rating"), rating()] : null)] : [];
     return h("section.appl", { "aria-label": "Application" },
       h("h2", "Application", h("i.self", "Self-reported")),
-      h("dl", row("Name", a.name), row("Project", a.title), row("Funding requested", a.funding), row("Duration", a.duration),
+      h("dl", row("Name", a.name), row("Project", a.title), proposal, row("Funding requested", a.funding), row("Duration", a.duration),
         a.links && a.links.length ? [h("dt", "Links"), h("dd", a.links.map((x) => h("div", link(x))))] : []));
+  }
+
+  /* Consider it or not: the star, with its place in the reviewer's order once it is on. */
+  function consider(d) {
+    if (!d.desk) return null;   // the public sample has no reviewer
+    const on = d.desk.rank != null;
+    const btn = h("button.consider", { type: "button", "aria-pressed": String(on), onclick: async () => {
+      btn.disabled = true;
+      try { d.desk = { ...d.desk, ...(await deskSet(d.sid, { considering: !on })) }; } catch (_) { btn.disabled = false; return; }
+      btn.replaceWith(consider(d));   // in place: a redraw would drop a judgment half filled in
+    } }, on ? `\u2605 Considering \u00b7 #${d.desk.rank} of ${d.desk.of}` : "\u2606 Consider");
+    return btn;
+  }
+
+  /* The reviewer's own notes on this application: private, never sent to the applicant, another reviewer or the model. */
+  function notes(d) {
+    if (!d.desk) return null;
+    const box = h("textarea", { rows: 3, maxlength: 2000, placeholder: "Only you see this", "aria-label": "Your notes" });
+    box.value = d.desk.note;
+    const said = h("span.muted", { role: "status" }, d.desk.note && d.desk.t ? `Saved ${ago(d.desk.t)}` : "");
+    const save = h("button.pill-btn", { type: "submit", disabled: true }, "Save");
+    const form = h("form.note-form", box, h("div.note-row", save, said));
+    box.addEventListener("input", () => { form.dataset.dirty = "1"; save.disabled = false; said.textContent = ""; });   // data-dirty: no redraw over unsaved words
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      save.disabled = true;
+      try {
+        d.desk = { ...d.desk, ...(await deskSet(d.sid, { note: box.value })) };
+        delete form.dataset.dirty;
+        said.textContent = d.desk.note ? "Saved" : "Removed";
+      } catch (x) {
+        said.textContent = x.message || "Not saved. Try again.";
+        save.disabled = false;
+      }
+    });
+    const box2 = h("details.project.notes", { data: { k: "notes" } }, h("summary", "Your notes", h("i.self", "Private")), form);
+    box2.open = Boolean(d.desk.note);
+    return box2;
   }
 
   function draw(d) {
@@ -304,16 +422,17 @@
     const given = d.application && d.application.name, as = person(d.who, given);
     // A name they typed is theirs to give; the account they signed in with stays in view beside it.
     const account = d.who && (given && d.who.name && d.who.name !== given ? `${d.who.name} · ${d.who.email}` : d.who.email);
-    page.replaceChildren(
+    show(
       h("nav.crumb", { "aria-label": "Breadcrumb" }, h("button", { type: "button", onclick: () => go(null) }, "Applications"), h("span", { "aria-hidden": "true" }, "/"),
         h("span", whoName(as))),
       h("div.d-head", h("span.avatar", { "aria-hidden": "true" }, initials(as)),
         h("div", h("h1.d-title", whoName(as)),
           h("p.d-meta", account ? h("span", { title: "The Google account they signed in with" }, account) : null, h("span", `Started ${when(d.started)}`),
             h("span", `${d.n} of ${d.total} answered`), h("span", kind))),
-        chip(st)),
-      application(d.application),
+        chip(st), consider(d)),
+      application(d.application, d),
       ...(d.project ? [h("details.project", { data: { k: "project" } }, h("summary", "Their written description"), h("p", d.project))] : []),
+      notes(d),
       h("div.cols", h("div.memo-col", memoPanel(d)), h("div.ans-col", answers(d))));
   }
 
@@ -540,16 +659,23 @@
     const nameOf = Object.fromEntries((d.criteria || []).map((c) => [c.id, c]));
     const qn = Object.fromEntries(d.questions.map((q) => [q.id, q.n]));
     const ref = (q) => h("button.qref", { type: "button", onclick: () => hit(q), "aria-label": `Go to answer ${qn[q]}` }, `Q${qn[q] ?? "?"}`);
+    // The reviewers' settings this memo was written with: their key criteria first, the ones they set aside named.
+    const tune = m.tune || {}, key = (id) => (tune[id] || {}).weight === "high";
+    const rated = [...M.criteria].sort((a, b) => key(b.criterion) - key(a.criterion));
+    const aside = (d.criteria || []).filter((c) => (tune[c.id] || {}).weight === "ignore" && !M.criteria.some((x) => x.criterion === c.id));
     const kids = [
       h("div.memo-kicker", h("span.top-dot", { "aria-hidden": "true" }), "Del's memo", tools(d, M)),
+      m.stale && !d.sample ? h("div.memo-stale", "The framework changed after this memo was written.", writeButton(d, "Write it again", false)) : null,
       h("p.memo-line", M.headline),
       h("h3", "What they propose"), h("p", M.proposal),
       h("h3", "Criterion by criterion"),
       h("p.self-note", "Quotes are the applicant\u2019s own words: self-reported, not checked against anything else."),
-      ...M.criteria.map((c) => {
-        const crit = nameOf[c.criterion] || { name: c.criterion };
+      ...rated.map((c) => {
+        const crit = nameOf[c.criterion] || { name: c.criterion }, look = (tune[c.criterion] || {}).looks_for;
         return h("div.crit", { id: `crit-${c.criterion}` },
-          h("div.crit-top", h("span.crit-name", crit.name), h("span.chip", { data: { s: c.rating } }, RATING[c.rating] || c.rating)),
+          h("div.crit-top", h("span.crit-name", crit.name, key(c.criterion) ? h("i.self.key", { title: "Reviewers marked this criterion as key" }, "Key") : null),
+            h("span.chip", { data: { s: c.rating } }, RATING[c.rating] || c.rating)),
+          look ? h("p.look", h("span.lbl", "Reviewers look for: "), look) : null,
           h("p", c.finding),
           c.evidence.map((e) => h("p.quote", e.quote, ref(e.q), h("span.self", "Self-reported"))),
           h("p", h("span.lbl", "Another reading: "), c.rival),
@@ -557,6 +683,7 @@
           crit.says ? h("details", { data: { k: `says-${c.criterion}` } }, h("summary", "The funder's words"),
             h("p", `“${crit.says}” `, h("a", { href: crit.url, target: "_blank", rel: "noopener" }, "source"))) : null);
       }),
+      aside.length ? h("p.muted.aside", `Set aside by reviewers, not rated: ${aside.map((c) => c.name).join("; ")}.`) : null,
       h("h3", "Ask next"), h("ul.ask", M.ask_next.map((a) => h("li", a))),
     ];
     const cs = d.cases && M.closest_case ? d.cases[M.closest_case.case] : null;
@@ -667,7 +794,7 @@
     whoBar.replaceChildren();
     const btn = h("div.g-btn"), err = h("p.err", { role: "alert" });
     document.body.classList.add("is-out");   // no menu until signed in; reload on sign-in clears it
-    page.replaceChildren(h("section.hero",
+    show(h("section.hero",
       h("div.orb3.hero-orb", { "aria-hidden": "true" },
         h("div.ribs", h("i.rib"), h("i.rib"), h("i.rib"), h("i.rib")), h("span.orb3-rim")),
       h("h1", "Del for reviewers"),

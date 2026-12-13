@@ -55,6 +55,65 @@
 .d-title { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.01em; line-height: 1.2; }
 .d-meta { margin: 3px 0 0; color: var(--text-secondary); font-size: 13.5px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
 .d-head .chip { margin-left: auto; align-self: center; }
+/* The written proposal: the link to it and the reviewer's own rating, in the list and on the application. */
+.doc-c { white-space: nowrap; }
+/* One more column than before: the cells sit a little closer so the list still fits a laptop screen. */
+@media (min-width: 901px) {
+  .table th, .table td { padding-left: 12px; padding-right: 12px; }
+  .table th:first-child, .table td:first-child { padding-left: 20px; }
+  .table th:last-child, .table td:last-child { padding-right: 16px; }
+}
+.doc { display: inline-block; padding: 4px 10px; border: 1px solid var(--border-subtle); border-radius: 8px; font-size: 13.5px; color: var(--accent); text-decoration: none; background: var(--card); }
+.doc:hover { background: rgba(var(--overlay-rgb), 0.06); }
+.rate { margin-left: 8px; padding: 4px 6px; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--card); color: var(--text-secondary); font: inherit; font-size: 13px; cursor: pointer; }
+.doc-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.rate-seg button { min-width: 30px; padding: 3px 8px; }
+.rate-seg button[aria-checked="true"] { color: var(--accent); }
+/* The reviewer's own desk: the star and order in the list, the Consider button and notes on an application. */
+.table th:last-child, .desk-c { width: 1%; padding-left: 0; text-align: right; }
+.star, .mv { border: 0; background: none; cursor: pointer; color: var(--text-muted); border-radius: 6px; line-height: 1; }
+.star { font-size: 19px; padding: 3px 5px; }
+.star[aria-pressed="true"], .consider[aria-pressed="true"] { color: var(--warn); }
+.mv { font-size: 12px; padding: 6px 6px; }
+.mv:disabled { opacity: 0.3; cursor: default; }
+.star:hover, .mv:not(:disabled):hover { background: rgba(var(--overlay-rgb), 0.08); color: var(--text-primary); }
+.star:focus-visible, .mv:focus-visible, .consider:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+.who-row { display: flex; align-items: center; gap: 12px; }
+.who-row .who-text { min-width: 0; flex: 1 1 0; }
+.rank { flex: none; font: 600 13px/1 var(--mono); color: var(--accent); min-width: 26px; }
+.consider {
+  align-self: center; padding: 6px 12px; border: 1px solid var(--border-subtle); border-radius: 999px; background: var(--card);
+  font: inherit; font-size: 13.5px; color: var(--text-secondary); cursor: pointer; white-space: nowrap;
+}
+.consider:hover { background: rgba(var(--overlay-rgb), 0.06); }
+.d-head .chip + .consider { margin-left: 0; }
+.notes summary .self { margin-left: 8px; }
+.note-form { display: grid; gap: 8px; margin: 10px 0 4px; }
+.note-form textarea {
+  width: 100%; box-sizing: border-box; resize: vertical; padding: 10px 12px; border: 1px solid var(--border-subtle); border-radius: 10px;
+  background: var(--card-2); color: var(--text-primary); font: inherit; font-size: 14px;
+}
+.note-row { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+/* The framework as the reviewers weigh it, and a memo written with it. */
+.fw-save { margin-left: auto; display: inline-flex; align-items: center; gap: 12px; font-size: 13px; }
+.fw-tune { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-subtle); }
+.seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--card-2); border: 1px solid var(--border-subtle); }
+.seg button { border: 0; background: none; padding: 5px 12px; border-radius: 7px; font: inherit; font-size: 13.5px; color: var(--text-muted); cursor: pointer; }
+.seg button[aria-checked="true"] { background: var(--card); color: var(--text-primary); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); font-weight: 600; }
+.seg button[data-w="high"][aria-checked="true"] { color: var(--accent); }
+.fw-look {
+  flex: 1 1 260px; min-width: 0; padding: 7px 12px; border: 1px solid var(--border-subtle); border-radius: 10px;
+  background: var(--card-2); color: var(--text-primary); font: inherit; font-size: 13.5px;
+}
+.fw-c[data-w="ignore"] > :not(.fw-tune) { opacity: 0.45; }
+.fw-c[data-w="high"] { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.self.key { margin-left: 8px; color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.look { font-size: 13.5px; color: var(--text-secondary); }
+.memo-stale {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 10px 0 4px; padding: 9px 12px; border-radius: 10px;
+  font-size: 13.5px; color: var(--warn); background: rgb(var(--warn-rgb) / 0.1);
+}
+.aside { margin-top: 10px; font-size: 13.5px; }
 /* The guide (four steps) and the public sample's banner. */
 .guide { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; counter-reset: guide; }
 .guide li {
@@ -274,7 +333,7 @@
     --del-text: #3b2fb0; --border-subtle: #ccc; --border-strong: #999; color-scheme: light;
     --good: #12703a; --good-rgb: 18 112 58; --warn: #8a5100; --warn-rgb: 154 91 0; --bad: #b3261e; --bad-rgb: 179 38 30;
   }
-  .top, .side, .crumb, .back, .ans-col, .memo-tools, .project, .appl, .sample-top, .sample-lock, form.memo, .memo-foot button, .memo-foot .err, .qref, .err, .crit details { display: none !important; }
+  .top, .side, .crumb, .back, .ans-col, .memo-tools, .project, .appl, .sample-top, .sample-lock, .consider, .memo-stale, form.memo, .memo-foot button, .memo-foot .err, .qref, .err, .crit details { display: none !important; }
   .page, .cols { display: block !important; max-width: none !important; padding: 0 !important; margin: 0 !important; }
   .memo-col { position: static !important; max-height: none !important; overflow: visible !important; }
   .memo { box-shadow: none !important; break-inside: auto; }
