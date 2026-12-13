@@ -740,6 +740,33 @@ def _memo_file(sid: str, failed: bool = False) -> Path:
     return DATA / "sessions" / sid / ("memo-failed.json" if failed else "memo.json")
 
 
+# --- the reviewer's own judgment, made before Del's memo is shown -------------------
+# Reviewers shown other reviewers' scores moved their own toward them in 47% of reviews
+# (Teplitskiy et al., HBS WP 19-107), so the memo stays hidden from a reviewer until they
+# have recorded a call of their own, and the call cannot be changed once it is in. The
+# scale is the funder's: LTFF's fund managers score from -5 to +5.
+CALL_MIN, CALL_MAX = -5, 5
+STANCES = ("supports", "concern")
+_judging = threading.Lock()   # enough: the image runs one worker (voice/Dockerfile, --workers 1)
+
+
+def _judgment_file(sid: str) -> Path:
+    return DATA / "sessions" / sid / "judgments.json"
+
+
+def _reviewer_key(me: Optional[dict]) -> str:
+    return f"r{me['id']}" if me else "open"   # "open": sign-in is off (tests, local runs)
+
+
+def _judgments(sid: str) -> dict:
+    return _read(_judgment_file(sid)) or {}
+
+
+def _memo_for(sid: str, me: Optional[dict], view: dict) -> dict:
+    """The memo as this reviewer may see it: only its state until they have judged."""
+    return view if _reviewer_key(me) in _judgments(sid) else {"state": view["state"], "hidden": True}
+
+
 def _put(f: Path, data: dict) -> None:
     """Write a file whole: a reader never sees half of it."""
     f.parent.mkdir(parents=True, exist_ok=True)
@@ -857,7 +884,7 @@ def review_page() -> FileResponse:
 
 @app.get("/api/review/interviews")
 def review_list(request: Request) -> dict:
-    _reviewer(request)
+    key = _reviewer_key(_reviewer(request))
     people = accounts.people()
     logs = sorted((DATA / "sessions").glob("*.jsonl"), key=lambda f: f.stat().st_mtime, reverse=True)[:300]
     rows = []
@@ -867,14 +894,14 @@ def review_list(request: Request) -> dict:
         order, n, _ = _place(sid)
         rows.append({"sid": sid, "who": people.get(sid), "started": start.get("t"), "last": recs[-1].get("t") if recs else None,
                      "n": n, "total": len(order), "done": n >= len(order), "kind": start.get("written") or "standard",
-                     "memo": _memo_view(sid, recs)["state"]})
+                     "memo": _memo_view(sid, recs)["state"], "judged": key in _judgments(sid)})
     rows.sort(key=lambda r: r["started"] or 0, reverse=True)
     return {"interviews": rows}
 
 
 @app.get("/api/review/interview")
 def review_one(request: Request, sid: str = Query(max_length=64)) -> dict:
-    _reviewer(request)
+    me = _reviewer(request)
     recs = _records(_sid_ok(sid))
     start = next((r for r in recs if r.get("k") == "start"), {})
     order, n, _ = _place(sid)
@@ -897,8 +924,11 @@ def review_one(request: Request, sid: str = Query(max_length=64)) -> dict:
            "n": n, "total": len(order), "done": n >= len(order), "project": sitting["project"],
            "questions": questions, "memo": _memo_view(sid, recs)}
     if _memo_ok(start):
+        mine = _judgments(sid).get(_reviewer_key(me))
+        out["memo"] = _memo_for(sid, me, out["memo"])   # not sent, not just not drawn: the reviewer judges first
         out |= {"criteria": memo.criteria(FUNDER[0]), "cases": memo.cases(FUNDER[0]),
-                "human_only": memo.human_only(FUNDER[0]), "funder": FUNDER[0]["name"]}
+                "human_only": memo.human_only(FUNDER[0]), "funder": FUNDER[0]["name"],
+                "mine": mine, "scale": [CALL_MIN, CALL_MAX]}
     return out
 
 
@@ -925,7 +955,47 @@ async def review_memo(request: Request, sid: str = Query(max_length=64)) -> dict
         if not spend_all((who, "memo", PER_HOUR_REVIEWER["memo"]), ("*", "memo", PER_HOUR_ALL["memo"])):
             raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many memos this hour.")
         start_memo(sid)
-    return _memo_view(sid, _records(sid))
+    return _memo_for(sid, me, _memo_view(sid, _records(sid)))
+
+
+class JudgmentIn(BaseModel):
+    call: int = Field(ge=CALL_MIN, le=CALL_MAX)
+    drivers: list[str] = Field(min_length=1, max_length=2)
+    why: str = Field(min_length=1, max_length=1000)
+    stances: dict[str, str] = Field(default_factory=dict, max_length=40)
+
+
+@app.post("/api/review/judgment")
+def review_judgment(request: Request, body: JudgmentIn, sid: str = Query(max_length=64)) -> dict:
+    """The reviewer's own call on a finished interview. Once only: it is what Del's memo is
+    compared with, so it cannot move after the memo has been seen."""
+    me = _reviewer(request)
+    recs = _records(_sid_ok(sid))
+    if not _memo_ok(next((r for r in recs if r.get("k") == "start"), {})):
+        raise HTTPException(status.HTTP_404_NOT_FOUND,
+                            "This interview asked no funder's questions, so there is nothing to judge it against.")
+    order, n, _ = _place(sid)
+    if n < len(order):
+        raise HTTPException(status.HTTP_409_CONFLICT, "The interview is not finished yet.")
+    ids = {c["id"] for c in FUNDER[0]["criteria"]}
+    drivers = list(dict.fromkeys(body.drivers))
+    if not set(drivers) <= ids:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "A deciding criterion is not one of the funder's.")
+    if not set(body.stances) <= ids or not set(body.stances.values()) <= set(STANCES):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            "A criterion mark is not one of the funder's criteria, or not supports / concern.")
+    why = body.why.strip()
+    if not why:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Say in a line why.")
+    key = _reviewer_key(me)
+    with _judging:
+        all_ = _judgments(sid)
+        if key in all_:
+            raise HTTPException(status.HTTP_409_CONFLICT, "You have already judged this interview; a judgment cannot be changed.")
+        mine = {"call": body.call, "drivers": drivers, "why": why, "stances": dict(body.stances),
+                "t": round(time.time(), 3), "by": {"name": me["name"], "email": me["email"]} if me else None}
+        _put(_judgment_file(sid), {**all_, key: mine})
+    return mine
 
 
 app.mount("/", StaticFiles(directory=ROOT / "static", html=True), name="static")

@@ -193,4 +193,40 @@ a { color: var(--del-text); }
   .table td:last-child { margin-left: auto; }
   .top-role { display: none; }
 }
+/* ---- judge first: the reviewer's own call, then Del's memo ---- */
+.memo-col > .memo + .memo { margin-top: 14px; }
+.judge h3:first-of-type { margin-top: 14px; }
+.judge p.muted { margin: 2px 0 8px; }
+.call-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.call, .pick {
+  min-height: 36px; padding: 0 12px; border-radius: 9px; cursor: pointer;
+  border: 1px solid var(--border-strong); background: var(--card); font-variant-numeric: tabular-nums;
+}
+.call { min-width: 44px; font-family: var(--mono); font-weight: 600; }
+.call:hover, .pick:hover { background: rgba(var(--overlay-rgb), 0.06); }
+.call[aria-pressed="true"], .pick[aria-pressed="true"] {
+  background: var(--text-primary); color: var(--bg); border-color: var(--text-primary);
+}
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.judge textarea {
+  width: 100%; resize: vertical; font: inherit; color: inherit; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--border-strong); background: var(--card);
+}
+.judge textarea:focus-visible, .call:focus-visible, .pick:focus-visible { outline: 2px solid var(--del-text); outline-offset: 2px; }
+.marks { margin-top: 14px; }
+.marks summary { cursor: pointer; color: var(--text-secondary); font-size: 14px; }
+.mark-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--border-subtle); font-size: 14px; }
+.mark-btns { display: flex; gap: 6px; flex: none; }
+.mark-btns .pick { min-height: 30px; padding: 0 10px; font-size: 13px; }
+.judge-go { margin-top: 16px; }
+.judge-lock { margin: 14px 0 0; font-size: 13.5px; color: var(--text-muted); }
+.mine-line { margin: 6px 0; }
+.call-big { font-family: var(--mono); font-size: 22px; }
+.differ.is-on { border-color: rgb(var(--warn-rgb) / 0.55); background: color-mix(in srgb, var(--card) 92%, rgb(var(--warn-rgb))); }
+.differ h3 { margin-top: 0; }
+.differ.is-on h3 { color: var(--warn); }
+.differ ul { margin: 0 0 8px; padding-left: 18px; }
+.crit.is-hit { outline: 2px solid var(--del-text); outline-offset: 4px; border-radius: 8px; }
+.chip[data-s="judged"] { margin-left: 6px; color: var(--del-text); border-color: color-mix(in srgb, var(--del-text) 35%, transparent); }
+
 @media (prefers-reduced-motion: reduce) { .spin, .chip[data-s="writing"]::before { animation: none; } }

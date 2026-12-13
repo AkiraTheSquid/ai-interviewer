@@ -64,6 +64,12 @@ def fresh_limits():
     server._spent.clear()
 
 
+def judge(sid: str, **over):
+    """The reviewer's own call, which Del's memo is shown only after."""
+    body = {"call": 2, "drivers": [EV["criteria"][0]["id"]], "why": "A clear first step.", "stances": {}, **over}
+    return c.post(f"/api/review/judgment?sid={sid}", json=body)
+
+
 def test_the_page_is_told_it_may_ask_for_the_project():
     limits = {"min": server.PROJECT_MIN, "max": server.PROJECT_MAX}
     assert c.get("/api/config").json() == {"google_client_id": "", "project": limits}
@@ -273,6 +279,7 @@ def test_the_memo_is_written_when_the_interview_ends_and_reviewers_see_it():
     for q in IDS[2:]:
         answer(sid, q)
     assert wait_for(lambda: server._memo_file(sid).is_file()), "the memo was not written"
+    assert judge(sid).status_code == 200
     one = c.get(f"/api/review/interview?sid={sid}").json()
     assert one["done"] and one["memo"]["state"] == "ready" and one["memo"]["answers"] == len(IDS)
     assert [x["criterion"] for x in one["memo"]["memo"]["criteria"]] == [x["id"] for x in EV["criteria"]]
@@ -317,6 +324,7 @@ def test_a_memo_that_fails_says_so_and_keeps_the_earlier_one():
     c.post(f"/api/review/memo?sid={sid}")
     assert wait_for(lambda: c.get(f"/api/review/interview?sid={sid}").json()["memo"]["state"] == "ready")
     assert not server._memo_file(sid, failed=True).exists()
+    assert judge(sid).status_code == 200
     server.memo.write = broken
     try:
         c.post(f"/api/review/memo?sid={sid}")
@@ -350,6 +358,7 @@ def test_a_memo_begun_mid_interview_is_written_again_once_it_ends():
     finally:
         server.memo.write = real
     assert sizes == [1, len(IDS)]
+    assert judge(sid).status_code == 200
     assert c.get(f"/api/review/interview?sid={sid}").json()["memo"]["answers"] == len(IDS)
 
 
@@ -375,6 +384,37 @@ def test_an_old_repeat_request_recorded_as_an_answer_is_left_out_and_written_onc
     finally:
         server.memo.write = real
     assert calls == [sorted(IDS[:-1])], calls   # once, and without the request
+
+
+def test_the_reviewer_judges_before_the_memo_is_sent():
+    fresh_limits()
+    sid = c.post("/api/voice/session").json()["sid"]
+    answer(sid, IDS[0])
+    assert judge(sid).status_code == 409   # not finished: nothing to judge yet
+    for q in IDS[1:]:
+        answer(sid, q)
+    assert wait_for(lambda: server._memo_file(sid).is_file())
+    one = c.get(f"/api/review/interview?sid={sid}").json()
+    assert one["memo"] == {"state": "ready", "hidden": True} and one["mine"] is None and one["scale"] == [-5, 5]
+    assert c.post(f"/api/review/memo?sid={sid}").json().keys() == {"state", "hidden"}   # nor through "write it again"
+    assert wait_for(lambda: not server._is_writing(sid))
+    row = next(x for x in c.get("/api/review/interviews").json()["interviews"] if x["sid"] == sid)
+    assert row["judged"] is False
+    ids = [x["id"] for x in EV["criteria"]]
+    for bad in ({"call": 6}, {"call": -6}, {"drivers": []}, {"drivers": ids[:3]}, {"drivers": ["made-up"]},
+                {"why": "   "}, {"why": ""}, {"stances": {"made-up": "supports"}}, {"stances": {ids[0]: "great"}}):
+        assert judge(sid, **bad).status_code == 422, bad
+    r = judge(sid, call=-3, drivers=[ids[1], ids[1], ids[2]][:2], why="  Thin plan.  ", stances={ids[0]: "concern"})
+    assert r.status_code == 200, r.text
+    mine = r.json()
+    assert mine["call"] == -3 and mine["drivers"] == [ids[1]] and mine["why"] == "Thin plan."
+    assert mine["stances"] == {ids[0]: "concern"}
+    assert judge(sid, call=4).status_code == 409   # once only
+    one = c.get(f"/api/review/interview?sid={sid}").json()
+    assert one["mine"] == mine and one["memo"]["state"] == "ready" and one["memo"]["memo"]["criteria"]
+    assert next(x for x in c.get("/api/review/interviews").json()["interviews"] if x["sid"] == sid)["judged"] is True
+    assert json.loads(server._judgment_file(sid).read_text())["open"] == mine   # beside the recordings, not in the log
+    assert not any(r["k"].startswith("judg") for r in server._records(sid))
 
 
 def test_memos_are_limited_per_hour():

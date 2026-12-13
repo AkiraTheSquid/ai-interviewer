@@ -1,5 +1,7 @@
 /* The reviewer's page (/review): every interview, and one interview with Del's memo
-   beside the answers it rests on. Everything the server sends is put on the page as
+   beside the answers it rests on. The reviewer records a call of their own first; the
+   server sends Del's memo only after that (reviewers shown others' scores move toward
+   them), and then shows where the two point different ways. Everything the server sends is put on the page as
    text (textContent), never as markup: transcripts and descriptions are the
    applicant's words. An interview still going, or a memo being written, refreshes
    itself every few seconds; never while a recording is playing. */
@@ -89,7 +91,8 @@
               const open = () => go(it.sid);
               return h("tr", { tabindex: 0, onclick: open, onkeydown: (e) => { if (e.key === "Enter") open(); }, "aria-label": `Open the interview of ${it.who ? it.who.name : "an applicant"}` },
                 h("td", whoLine(it.who)), h("td", { title: when(it.started) }, ago(it.started)),
-                h("td.num", bars(it.n, it.total), `${it.n}/${it.total}`), h("td", chip(status(it))));
+                h("td.num", bars(it.n, it.total), `${it.n}/${it.total}`),
+                h("td", chip(status(it)), it.judged ? h("span.chip", { data: { s: "judged" } }, "You judged") : null));
             }))));
       }
     }
@@ -102,7 +105,7 @@
     let d;
     try { d = await api(`/api/review/interview?sid=${encodeURIComponent(sid)}`); } catch (e) { return failed(e); }
     const json = JSON.stringify(d);
-    if (json !== lastJson && !playing()) {
+    if (json !== lastJson && !playing() && !document.querySelector("form.judge[data-dirty]")) {
       lastJson = json;
       const scroll = [window.scrollY, document.querySelector(".memo-col")?.scrollTop || 0];
       const opened = new Set([...document.querySelectorAll("details[open][data-k]")].map((x) => x.dataset.k));
@@ -136,6 +139,11 @@
       return h("section.memo.is-wait", h("span.dot-idle", { "aria-hidden": "true" }),
         h("div", h("b", "No memo for this interview"), "It used the old fixed questions, which are tied to no funder's criteria."));
     }
+    if (!d.mine) return judgePanel(d);
+    return [yourCall(d), m.state === "ready" ? differ(d, m.memo) : null, memoState(d, m, answered)];
+  }
+
+  function memoState(d, m, answered) {
     if (m.state === "writing") {
       return h("section.memo.is-wait", h("span.spin", { "aria-hidden": "true" }),
         h("div", h("b", "Del is writing the memo…"), `Reading ${answered} answers and searching the web for the nearest work. This takes a minute or two.`));
@@ -146,6 +154,124 @@
       return h("section.memo.is-wait", h("span.dot-idle", { "aria-hidden": "true" }), h("div", h("b", "No memo yet"), why, h("div", btn)));
     }
     return memo(d, m, answered);
+  }
+
+  // --- judge first --------------------------------------------------------------------
+  const signed = (n) => (n > 0 ? `+${n}` : String(n));
+  const critName = (d, id) => (d.criteria.find((c) => c.id === id) || { name: id }).name;
+
+  function judgePanel(d) {
+    const hidden = h("p.judge-lock", "🔒 Del's memo stays hidden until you record your own call. Read or listen to the answers first.");
+    if (!d.done) {
+      return h("section.memo.judge.is-wait", h("span.dot-idle", { "aria-hidden": "true" }),
+        h("div", h("b", "Your judgment comes first"), "You can judge once the interview has ended.", hidden));
+    }
+    const [lo, hi] = d.scale || [-5, 5];
+    const v = { call: null, drivers: [], stances: {} };
+    const why = h("textarea", { rows: 3, maxlength: 1000, placeholder: "One or two sentences: what decided it for you", "aria-label": "Why" });
+    const err = h("p.err", { hidden: true });
+    const save = h("button.pill-btn.go", { type: "submit", disabled: true }, "Save and show Del's memo");
+    const form = h("form.memo.judge", { "aria-label": "Your judgment" });
+    const touched = () => { form.dataset.dirty = "1"; save.disabled = v.call == null || !v.drivers.length || !why.value.trim(); };
+    const pick = (group, btn) => { group.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn))); };
+    const calls = h("div.call-row", { role: "group", "aria-label": "Your call" },
+      Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map((n) => {
+        const b = h("button.call", { type: "button", "aria-pressed": "false", onclick: () => { v.call = n; pick(calls, b); touched(); } }, signed(n));
+        return b;
+      }));
+    const drivers = h("div.chips", d.criteria.map((c) => {
+      const b = h("button.pick", { type: "button", "aria-pressed": "false", onclick: () => {
+        const on = v.drivers.includes(c.id);
+        if (!on && v.drivers.length >= 2) return;
+        v.drivers = on ? v.drivers.filter((x) => x !== c.id) : [...v.drivers, c.id];
+        b.setAttribute("aria-pressed", String(!on));
+        touched();
+      } }, c.name);
+      return b;
+    }));
+    const marks = h("details.marks", h("summary", "Mark criteria as you see them (optional)"),
+      h("p.muted", "Where you mark one, Del's rating of it is checked against yours."),
+      d.criteria.map((c) => {
+        const row = h("div.mark-row", h("span", c.name));
+        const grp = h("span.mark-btns", { role: "group", "aria-label": c.name },
+          [["supports", "Supports"], ["concern", "Concern"]].map(([k, label]) => {
+            const b = h("button.pick", { type: "button", "aria-pressed": "false", onclick: () => {
+              if (v.stances[c.id] === k) { delete v.stances[c.id]; b.setAttribute("aria-pressed", "false"); }
+              else { v.stances[c.id] = k; pick(grp, b); }
+              touched();
+            } }, label);
+            return b;
+          }));
+        row.append(grp);
+        return row;
+      }));
+    why.addEventListener("input", touched);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      save.disabled = true;
+      err.hidden = true;
+      try {
+        await api(`/api/review/judgment?sid=${encodeURIComponent(d.sid)}`, { method: "POST", headers: { ...WRITE, "Content-Type": "application/json" },
+          body: JSON.stringify({ call: v.call, drivers: v.drivers, why: why.value.trim(), stances: v.stances }) });
+        delete form.dataset.dirty;
+        lastJson = "";
+        await one(d.sid);
+        const col = document.querySelector(".memo-col");   // show the call and the comparison, not the form's old place
+        if (col) { col.scrollTop = 0; if (col.getBoundingClientRect().top < 0) col.scrollIntoView({ block: "start" }); }
+      } catch (x) {
+        err.textContent = x.message || "That did not work.";
+        err.hidden = false;
+        save.disabled = false;
+      }
+    });
+    form.append(
+      h("div.memo-kicker", h("span.top-dot", { "aria-hidden": "true" }), "Your judgment"),
+      h("p.muted", "Recorded before you see Del's memo. It cannot be changed afterwards."),
+      h("h3", "Your call"), h("p.muted", `${d.funder || "The funder"}'s own scale, ${signed(lo)} to ${signed(hi)}`), calls,
+      h("h3", "What decided it"), h("p.muted", "One or two of the funder's criteria"), drivers,
+      h("h3", "Why"), why, marks, h("div.judge-go", save), err, hidden);
+    return form;
+  }
+
+  function yourCall(d) {
+    const j = d.mine;
+    return h("section.memo.mine", { "aria-label": "Your judgment" },
+      h("div.memo-kicker", h("span.top-dot", { "aria-hidden": "true" }), "Your judgment"),
+      h("p.mine-line", h("b.call-big", signed(j.call)), " · decided by ", j.drivers.map((id) => critName(d, id)).join(" and ")),
+      h("p", j.why),
+      h("p.muted", `Recorded ${ago(j.t)}, before Del's memo was shown.`));
+  }
+
+  /* Where the reviewer and Del point different ways: a criterion the reviewer marked
+     "supports" that Del found missing or contradicted, or "concern" where Del found it
+     clear; and a deciding criterion that cuts against the call (a fund-side call resting
+     on something Del found missing or contradicted, a no-side call resting on something clear). */
+  function differ(d, M) {
+    const j = d.mine, rated = Object.fromEntries(M.criteria.map((c) => [c.criterion, c.rating]));
+    const out = [];
+    for (const [id, st] of Object.entries(j.stances || {})) {
+      const r = rated[id];
+      if ((st === "supports" && (r === "missing" || r === "contradicted")) || (st === "concern" && r === "clear")) {
+        out.push([id, `You marked it ${st === "supports" ? "as support" : "as a concern"}; Del rated it ${RATING[r]}.`]);
+      }
+    }
+    for (const id of j.drivers) {
+      const r = rated[id];
+      if (out.some(([x]) => x === id)) continue;
+      if (j.call > 0 && (r === "missing" || r === "contradicted")) out.push([id, `Your ${signed(j.call)} rests on it; Del rated it ${RATING[r]}.`]);
+      else if (j.call < 0 && r === "clear") out.push([id, `Your ${signed(j.call)} rests on it; Del rated it Clear.`]);
+    }
+    const jump = (id) => () => {
+      const el = document.getElementById(`crit-${id}`);
+      if (el) { el.scrollIntoView({ block: "center" }); el.classList.add("is-hit"); setTimeout(() => el.classList.remove("is-hit"), 1800); }
+    };
+    return h("section.memo.differ" + (out.length ? ".is-on" : ""), { "aria-label": "Where you and Del differ" },
+      h("h3", out.length ? `Where you and Del differ (${out.length})` : "Where you and Del differ"),
+      out.length
+        ? h("ul", out.map(([id, text]) => h("li", h("button.link", { type: "button", onclick: jump(id) }, critName(d, id)), `: ${text}`)))
+        : h("p.muted", "None. On the criteria you named or marked, Del points the same way you do."),
+      h("p.muted", "Your deciding criteria as Del rated them: " +
+        j.drivers.map((id) => `${critName(d, id)}: ${RATING[rated[id]] || "not rated"}`).join("; ")));
   }
 
   function writeButton(d, label, disabled) {
@@ -178,7 +304,7 @@
       h("h3", "Criterion by criterion"),
       ...M.criteria.map((c) => {
         const crit = nameOf[c.criterion] || { name: c.criterion };
-        return h("div.crit",
+        return h("div.crit", { id: `crit-${c.criterion}` },
           h("div.crit-top", h("span.crit-name", crit.name), h("span.chip", { data: { s: c.rating } }, RATING[c.rating] || c.rating)),
           h("p", c.finding),
           c.evidence.map((e) => h("p.quote", e.quote, ref(e.q))),
