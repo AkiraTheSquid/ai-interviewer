@@ -1,11 +1,49 @@
 # ai-interviewer
 
-AI pre-interview for grant applicants (Mangrove Grantmaking 50x hackathon, Track B).
-The applicant uploads what they have, then has a conversation with "Del" that evaluates how
-they think and helps them shape the proposal. Ends with a knowledge-graph comparison for the
-applicant and a scored memo for the evaluator.
+## About
 
-Status: planning + frontend mockups, and one real piece: the voice interview in `voice/` (asks the scripted questions aloud, records and transcribes the answers; no follow-ups or scoring yet). It is live at https://ais-match.44-194-42-25.sslip.io behind "Continue with Google" (the address the AIS-Match app had).
+**Del** is an AI voice pre-interviewer for grant applicants, built for the Mangrove
+Grantmaking 50x hackathon (Track B).
+
+Reviewers get piles of written proposals and little signal about the person behind each one.
+Del gives every applicant a short spoken interview before a reviewer spends time on them, so
+the reviewer can hear how the applicant thinks in their own words. Del asks and summarises;
+a person makes the decision.
+
+- **Live site:** https://ais-match.44-194-42-25.sslip.io
+- **A sample memo, no sign-in needed:** https://ais-match.44-194-42-25.sslip.io/sample
+
+### How it works
+
+For the applicant:
+
+1. Sign in with Google and agree to the consent screen.
+2. Fill in a short application: name, project title, description, funding, duration, and an
+   optional link to a written proposal (for example a Google Doc).
+3. Del writes ten questions about that project from the funder's own criteria and asks them
+   aloud. The applicant answers aloud; each answer is recorded and transcribed.
+
+For the evaluator (reviewers are listed by email on the server; nobody else can open these pages):
+
+1. **Applications** lists every interview. From the table the reviewer can open the written
+   proposal and give it their own rating, 1 to 5.
+2. On one application the reviewer reads and plays the answers, then records **their own
+   judgment first**, on the funder's scale of -5 to +5.
+3. Only then is **Del's memo** shown: criterion by criterion, each point backed by the
+   applicant's own quoted words, with where the reviewer and Del differ. The reviewer then
+   gives a final call. Del gives no overall score.
+4. Reviewers can keep **private notes**, star applications into a **Considering** list in
+   their own order, and adjust the **Evaluation framework** (how much each criterion matters
+   and what they look for), which Del's memos then follow.
+
+The criteria come from the Long-Term Future Fund's public posts. This is a prototype: it is
+not run by the fund, and using it is not an application to the fund.
+
+### What is in this repo
+
+The working app is `voice/` (a FastAPI server and plain HTML/CSS/JS pages), published with
+`deploy/deploy.sh`. `bash scripts/check.sh` runs the tests and checks. The rest is planning,
+research, call transcripts and earlier mockups from the hackathon.
 
 ## What's here
 
