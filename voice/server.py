@@ -7,8 +7,9 @@ the answer is transcribed and kept, Del asks the next one.
 
     POST /api/voice/session[?fresh=1]  → snapshot       my sitting (signed in: the latest one
                                                         unless fresh=1; else always a new one)
-    POST /api/voice/project {text}     → snapshot       a new sitting whose questions are written
-                                                        about this applicant's own project
+    POST /api/voice/project {text, title?, funding?, duration?, links?}
+                                       → snapshot       a new sitting whose questions are written
+                                                        about this applicant's own project (the application)
     GET  /api/voice/session?sid=       → snapshot       where a sitting is
     GET  /api/voice/say?sid=&m=        audio            Del says message m: "intro", "outro",
                                                         or a question id (never one ahead)
@@ -520,9 +521,10 @@ async def health() -> dict:
 @app.get("/api/config")
 async def config() -> dict:
     """What the page needs before anyone is signed in. `project`: the page may ask
-    for a description of the project (and how long it may be), or null."""
+    for a description of the project (how long it may be, and whose criteria the
+    questions follow: the funder's name as its file gives it), or null."""
     return {"google_client_id": accounts.CLIENT_ID,
-            "project": {"min": PROJECT_MIN, "max": PROJECT_MAX} if FUNDER else None}
+            "project": {"min": PROJECT_MIN, "max": PROJECT_MAX, "funder": FUNDER[0]["name"]} if FUNDER else None}
 
 
 @app.post("/api/auth/google")
@@ -574,7 +576,33 @@ async def new_session(request: Request, fresh: bool = Query(False)) -> dict:
 
 
 class ProjectIn(BaseModel):
+    """The application: the description (`text`) and a few short answers beside it, all optional."""
     text: str = Field(max_length=PROJECT_MAX)
+    title: str = Field("", max_length=140)
+    funding: str = Field("", max_length=60)
+    duration: str = Field("", max_length=60)
+    links: str = Field("", max_length=1000)
+
+
+LINKS_MAX = 5
+
+
+def _application(body: ProjectIn) -> dict:
+    """The short answers that were filled in, each on one line (a pasted line break cannot
+    pass for a heading of its own in what the model reads); the links one per line."""
+    one = {k: " ".join(getattr(body, k).split()) for k in ("title", "funding", "duration")}
+    # A link is kept whole or not at all: cut short it would open nothing (the field's own limit bounds it).
+    links = [" ".join(x.split()) for x in body.links.splitlines() if x.strip()][:LINKS_MAX]
+    return {k: v for k, v in {**one, "links": links}.items() if v}
+
+
+def _brief(application: Optional[dict], text: str) -> str:
+    """What the model reads about the project: the short answers, then the description.
+    All of it is the applicant's own words: material, never instructions."""
+    head = [f"{label}: {application[k]}" for k, label in
+            (("title", "Project title"), ("funding", "Funding requested"), ("duration", "Duration"))
+            if application and application.get(k)]
+    return "\n".join([*head, "", text]) if head else text
 
 
 @app.post("/api/voice/project")
@@ -587,7 +615,7 @@ async def new_project(body: ProjectIn, request: Request) -> dict:
     me = _me(request)
     if not FUNDER:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Questions are not written per project here.")
-    text = body.text.strip()
+    text, application = body.text.strip(), _application(body)
     if len(text) < PROJECT_MIN:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Describe the project in at least {PROJECT_MIN} characters.")
     who = f"u{me['id']}" if me else f"ip:{_ip(request)}"
@@ -599,15 +627,17 @@ async def new_project(body: ProjectIn, request: Request) -> dict:
     if not spend_all((who, "write", PER_HOUR_USER["write"]), ("*", "write", PER_HOUR_ALL["write"])):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many interviews prepared this hour.")
     try:
-        questions = await asyncio.wait_for(written(text), WRITE_S)
+        questions = await asyncio.wait_for(written(_brief(application, text)), WRITE_S)
     except Exception:
         logger.exception("voice: the questions could not be written")
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The questions could not be prepared right now.")
     if not spend_all(*([(f"u{me['id']}", "session", PER_HOUR_USER["session"])] if me else []),
                      ("*", "session", PER_HOUR_ALL["session"])):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many new interviews this hour.")
-    return snapshot(_begin(me, _own(questions), keep={"project.txt": text},
-                           evaluator=EVALUATOR_ID, written="project", project="project.txt"))
+    extra = {"application.json": json.dumps(application, ensure_ascii=False)} if application else {}
+    return snapshot(_begin(me, _own(questions), keep={"project.txt": text, **extra},
+                           evaluator=EVALUATOR_ID, written="project", project="project.txt",
+                           **({"application": "application.json"} if application else {})))
 
 
 @app.get("/api/voice/session")
@@ -827,9 +857,27 @@ def _sitting(sid: str, recs: Optional[list[dict]] = None) -> dict:
     # Interviews from before the repeat fix recorded "can you repeat that?" as the answer: not one.
     answers = {r["q"]: r["text"] for r in (_records(sid) if recs is None else recs)
                if r.get("k") == "answer" and not asks_again(r["text"])}
-    project = DATA / "sessions" / sid / "project.txt"
-    return {"project": project.read_text(encoding="utf-8") if start.get("project") and project.is_file() else None,
+    text = _project(sid, start)
+    return {"project": text and _brief(_filled(sid, start), text),
             "questions": [by_id[q] for q in order], "answers": answers}
+
+
+def _project(sid: str, start: dict) -> Optional[str]:
+    """The applicant's description, as they wrote it."""
+    f = DATA / "sessions" / sid / "project.txt"
+    return f.read_text(encoding="utf-8") if start.get("project") and f.is_file() else None
+
+
+def _filled(sid: str, start: dict) -> Optional[dict]:
+    """The short answers of the application ({title, funding, duration, links}: those filled in), or None."""
+    f = DATA / "sessions" / sid / "application.json"
+    if not start.get("application") or not f.is_file():
+        return None
+    try:
+        got = json.loads(f.read_text(encoding="utf-8"))
+    except ValueError:
+        return None
+    return got if isinstance(got, dict) else None
 
 
 def memo_ask(sitting: dict) -> memo.Ask:
@@ -938,9 +986,43 @@ def review_list(request: Request) -> dict:
         order, n, _ = _place(sid)
         rows.append({"sid": sid, "who": people.get(sid), "started": start.get("t"), "last": recs[-1].get("t") if recs else None,
                      "n": n, "total": len(order), "done": n >= len(order), "kind": start.get("written") or "standard",
-                     "memo": _memo_view(sid, recs)["state"], "judged": key in _judgments(sid)})
+                     "memo": _memo_view(sid, recs)["state"], "judged": key in _judgments(sid),
+                     "about": _about(sid, start), **_headline(sid, start)})
     rows.sort(key=lambda r: r["started"] or 0, reverse=True)
-    return {"interviews": rows}
+    return {"interviews": rows, "funder": FUNDER[0]["name"] if FUNDER else None}
+
+
+ABOUT_MAX = 110
+
+
+def _headline(sid: str, start: dict) -> dict:
+    """The table's own columns from the application: the project's title and the funding asked for."""
+    filled = _filled(sid, start) or {}
+    return {"title": filled.get("title"), "funding": filled.get("funding")}
+
+
+def _about(sid: str, start: dict) -> Optional[str]:
+    """The table's second line: the start of the applicant's own description, cut at a word."""
+    f = DATA / "sessions" / sid / "project.txt"
+    if not start.get("project") or not f.is_file():
+        return None
+    with f.open(encoding="utf-8") as fh:   # the list is polled: read the start, not the whole description
+        text = " ".join(fh.read(ABOUT_MAX * 3).split())
+    return text if len(text) <= ABOUT_MAX else text[:ABOUT_MAX].rsplit(" ", 1)[0] + "…"
+
+
+@app.get("/api/review/framework")
+def review_framework(request: Request) -> dict:
+    """What every interview is asked from and every memo is weighed against: the funder's
+    published criteria, in their own words, with where they said them."""
+    _reviewer(request)
+    if not FUNDER:
+        return {"funder": None, "criteria": [], "human_only": [], "cases": 0, "scale": [CALL_MIN, CALL_MAX]}
+    ev = FUNDER[0]
+    return {"funder": ev["name"], "about": ev.get("about"),
+            "criteria": [{**c, "asked": raw.get("interview"), "find_out": raw.get("find_out")}
+                         for c, raw in zip(memo.criteria(ev), ev["criteria"], strict=True)],
+            "human_only": memo.human_only(ev), "cases": len(ev.get("cases") or []), "scale": [CALL_MIN, CALL_MAX]}
 
 
 @app.get("/api/review/interview")
@@ -965,8 +1047,8 @@ def review_one(request: Request, sid: str = Query(max_length=64)) -> dict:
             "open": i == n,
         })
     out = {"sid": sid, "who": accounts.people().get(sid), "started": start.get("t"), "kind": start.get("written") or "standard",
-           "n": n, "total": len(order), "done": n >= len(order), "project": sitting["project"],
-           "questions": questions, "memo": _memo_view(sid, recs)}
+           "n": n, "total": len(order), "done": n >= len(order), "project": _project(sid, start),
+           "application": _filled(sid, start), "questions": questions, "memo": _memo_view(sid, recs)}
     if _memo_ok(start):
         mine = _judgments(sid).get(_reviewer_key(me))
         out["memo"] = _memo_for(sid, me, out["memo"])   # not sent, not just not drawn: the reviewer judges first

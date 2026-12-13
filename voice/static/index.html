@@ -7,6 +7,7 @@
 <meta name="robots" content="noindex">
 <title>Del · voice interview</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='%2306b6d4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="shell.css">
 <link rel="stylesheet" href="voice.css">
 <link rel="stylesheet" href="orb.css">
 <link rel="stylesheet" href="app.css">
@@ -15,6 +16,28 @@
 </head>
 <body>
 <noscript>This interview needs JavaScript.</noscript>
+<header class="top">
+  <a class="brand" href="/" aria-label="Del, home">
+    <span class="top-dot" aria-hidden="true"></span>
+    <span class="brand-t"><b>Del</b><small>Grant interviews · live</small></span>
+  </a>
+  <nav class="role" id="role" aria-label="Applicant or evaluator" hidden>
+    <a href="/" aria-current="page">Applicant</a><a href="/review">Evaluator</a>
+  </nav>
+  <span class="top-who" id="who"></span>
+  <span id="theme-slot"></span>
+</header>
+<div class="shell">
+  <aside class="side" id="side" hidden>
+    <ol class="side-steps" id="steps" aria-label="Your interview, step by step">
+      <li data-step="consent">Before you start</li>
+      <li data-step="project">Application</li>
+      <li data-step="interview">Research interview</li>
+    </ol>
+    <p class="side-foot">Del is an AI · a person makes the decision</p>
+  </aside>
+  <div class="stage" id="stage"></div>
+</div>
 <script src="voice.js"></script>
 <script src="app.js"></script>
 </body>

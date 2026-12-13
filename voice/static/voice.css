@@ -13,41 +13,8 @@
      paused | done | error | nomic | nosupport: dimmed, with a glyph
    `data-live="1"`: the mic stays open (a ring says so).
 
-   Tokens are Delta Drills' own (styles/variables.css), the same set as
-   mockup/del-pre-interview.html: light = its light theme, dark = its navy.
+   Colours are shell.css's (the frame the screen sits in); the orb's glow is orb.css's.
    ================================================================ */
-
-:root {
-  --bg: #f5f6f8; --surface: #ffffff; --border-strong: #b7bec9;
-  --text: #33373d; --muted: #4f5661; --on-orb: #ffffff;
-  --danger-rgb: 179 38 30;
-  --xp-from: #4f46e5; --xp-to: #0891b2; --xp-glow-rgb: 8 145 178;
-  --tint-rgb: 255 255 255;
-  --ui-font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  color-scheme: light;
-}
-:root[data-theme="dark"] {   /* picked with the light/dark button (theme.js) */
-  --bg: #1a1a2e; --surface: #16213e; --border-strong: #3a3a63;
-  --text: #e0e0e0; --muted: #9a9aab; --on-orb: #ffffff;
-  --danger-rgb: 248 113 113;
-  --xp-from: #6366f1; --xp-to: #22d3ee; --xp-glow-rgb: 34 211 238;
-  --tint-rgb: 255 255 255;
-  color-scheme: dark;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #1a1a2e; --surface: #16213e; --border-strong: #3a3a63;
-    --text: #e0e0e0; --muted: #9a9aab; --on-orb: #ffffff;
-    --danger-rgb: 248 113 113;
-    --xp-from: #6366f1; --xp-to: #22d3ee; --xp-glow-rgb: 34 211 238;
-    --tint-rgb: 255 255 255;
-    color-scheme: dark;
-  }
-}
-
-[hidden] { display: none !important; }
-html, body { height: 100%; }
-body { background: var(--bg); color: var(--text); font: 15px/1.5 var(--ui-font); margin: 0; overflow: hidden; }
 
 .vm {
   --lvl: 0;
@@ -57,11 +24,10 @@ body { background: var(--bg); color: var(--text); font: 15px/1.5 var(--ui-font);
   display: flex;
   flex-direction: column;
   gap: 28px;
-  inset: 0;
   justify-content: center;
-  overscroll-behavior: contain;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  position: fixed;
+  min-height: calc(100dvh - 60px);   /* the stage under the top bar */
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  position: relative;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
@@ -87,9 +53,9 @@ body { background: var(--bg); color: var(--text); font: 15px/1.5 var(--ui-font);
   width: min(58vw, 34vh, 280px);
 }
 
-.vm-orb:focus-visible { outline: 3px solid var(--xp-to); outline-offset: 10px; }
+.vm-orb:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 10px; }
 /* Live: the orb was pressed over Del and the mic stays open (voice.js `live`). */
-.vm[data-live="1"] .vm-orb { outline: 3px solid rgb(var(--xp-glow-rgb) / 0.55); outline-offset: 6px; }
+.vm[data-live="1"] .vm-orb { outline: 3px solid rgb(var(--glow) / 0.55); outline-offset: 6px; }
 
 /* Listening: the orb fills with light from inside. */
 .vm[data-state="listening"] .vm-orb {
@@ -112,7 +78,7 @@ body { background: var(--bg); color: var(--text); font: 15px/1.5 var(--ui-font);
 .vm:is([data-state="done"], [data-state="nosupport"]) .vm-orb { cursor: default; }
 
 .vm[data-state="error"] .vm-orb {
-  box-shadow: 0 0 40px rgb(var(--danger-rgb) / 0.55);
+  box-shadow: 0 0 40px rgb(var(--bad-rgb) / 0.55);
   filter: grayscale(0.6) brightness(0.7);
 }
 
@@ -122,14 +88,14 @@ body { background: var(--bg); color: var(--text); font: 15px/1.5 var(--ui-font);
 }
 
 .vm-icon { display: none; height: 34%; position: relative; width: 34%; z-index: 1; }
-.vm-icon svg { display: block; fill: var(--on-orb); height: 100%; stroke: var(--on-orb); width: 100%; }
+.vm-icon svg { display: block; fill: #fff; height: 100%; stroke: #fff; width: 100%; }
 .vm-icon-mic svg { fill: none; }
 .vm:is([data-state="ready"], [data-state="paused"], [data-state="error"]) .vm-icon-play,
 .vm[data-state="nomic"] .vm-icon-mic { display: block; }
 
 /* The state in words. It keeps its line when empty, so the orb never jumps. */
 .vm-say {
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 15px;
   line-height: 1.5;
   margin: 0;
@@ -149,10 +115,10 @@ body { background: var(--bg); color: var(--text); font: 15px/1.5 var(--ui-font);
 
 .vm-btn {
   align-items: center;
-  background: var(--surface);
+  background: var(--card);
   border: 1px solid var(--border-strong);
   border-radius: 50%;
-  color: var(--text);
+  color: var(--text-primary);
   cursor: pointer;
   display: flex;
   height: 60px;
@@ -161,37 +127,37 @@ body { background: var(--bg); color: var(--text); font: 15px/1.5 var(--ui-font);
   width: 60px;
 }
 .vm-btn svg { fill: currentColor; height: 24px; stroke: currentColor; width: 24px; }
-.vm-btn:focus-visible { outline: 2px solid var(--xp-to); outline-offset: 3px; }
+.vm-btn:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
 
 /* "Type my answers instead": a quiet text button under the state line. */
 .vm-type {
-  background: none; border: 0; color: var(--muted); cursor: pointer; font: inherit; font-size: 14px;
+  background: none; border: 0; color: var(--text-muted); cursor: pointer; font: inherit; font-size: 14px;
   margin-top: 4px; padding: 6px 10px; text-decoration: underline; text-underline-offset: 3px;
 }
-.vm-type:hover { color: var(--text); }
-.vm-type:focus-visible { outline: 2px solid var(--xp-to); outline-offset: 2px; border-radius: 6px; }
+.vm-type:hover { color: var(--text-primary); }
+.vm-type:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; border-radius: 6px; }
 
 /* The typed interview (voice.js typeMode): one question, one box. */
 .vt {
-  box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; inset: 0; justify-content: center;
-  margin: 0 auto; max-width: 640px; padding: 72px 20px 32px; position: fixed; user-select: text;
+  box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; justify-content: center;
+  margin: 0 auto; max-width: 680px; min-height: calc(100dvh - 60px); padding: 30px 20px 40px; user-select: text;
 }
-.vt-n { color: var(--muted); font-size: 14px; margin: 0; }
-.vt-q { color: var(--text); font-size: clamp(20px, 3vw, 26px); font-weight: 650; line-height: 1.35; margin: 0; }
+.vt-n { color: var(--text-muted); font-size: 14px; margin: 0; }
+.vt-q { color: var(--text-primary); font-size: clamp(20px, 3vw, 26px); font-weight: 650; line-height: 1.35; margin: 0; }
 .vt-box {
-  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 14px; box-sizing: border-box;
-  color: var(--text); font: inherit; font-size: 16px; line-height: 1.5; padding: 14px; resize: vertical; width: 100%;
+  background: var(--card); border: 1px solid var(--border-strong); border-radius: 12px; box-sizing: border-box;
+  color: var(--text-primary); font: inherit; font-size: 16px; line-height: 1.5; padding: 14px; resize: vertical; width: 100%;
 }
-.vt-box:focus-visible { outline: 2px solid var(--xp-to); outline-offset: 2px; }
+.vt-box:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 .vt-send {
-  align-self: flex-start; background: #1f6bff; border: 0; border-radius: 999px; color: #fff; cursor: pointer;
-  font: inherit; font-weight: 600; padding: 11px 22px;
+  align-self: flex-start; background: var(--accent); border: 1px solid var(--accent); border-radius: 9px; color: var(--card); cursor: pointer;
+  font: inherit; font-weight: 500; height: 40px; padding: 0 18px;
 }
 .vt-send:disabled { cursor: default; opacity: 0.6; }
-.vt-send:focus-visible, .vt-back:focus-visible { outline: 2px solid var(--xp-to); outline-offset: 3px; }
-.vt-err { color: var(--muted); margin: 0; min-height: 1.4em; }
+.vt-send:focus-visible, .vt-back:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+.vt-err { color: var(--text-muted); margin: 0; min-height: 1.4em; }
 .vt-back {
-  align-self: flex-start; background: none; border: 0; color: var(--muted); cursor: pointer; font: inherit;
+  align-self: flex-start; background: none; border: 0; color: var(--text-muted); cursor: pointer; font: inherit;
   font-size: 14px; padding: 0; text-decoration: underline; text-underline-offset: 3px;
 }
 

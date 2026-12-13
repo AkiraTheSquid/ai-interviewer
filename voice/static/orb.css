@@ -1,33 +1,7 @@
-/* Del's look, shared by every page that shows Del: the front page (app.js), the reviewer
+/* Del's orb, shared by every page that shows Del: the front page (app.js), the reviewer
    sign-in page (review.js) and the interview orb (voice.js).
-   .sky   a night sky (a pale one in light mode) with its colours as variables
-   .fog   three soft blobs of light drifting along the bottom of a .sky
    .orb3  a dark glass sphere; put .ribs (rings of light orbiting) and .orb3-rim inside it */
 :root { --glow: 92 124 255; }
-.sky {
-  --sky: #03040b; --ink: #eef0ff; --soft: #9aa2c8; --glass: rgb(255 255 255 / 0.05); --edge: rgb(150 170 255 / 0.22);
-  --fog-a: #3346c9; --fog-b: #6a3fd0; --fog-c: #1c5fd0; --fog-o: 0.55;
-  background: var(--sky); color: var(--ink);
-}
-:root[data-theme="light"] .sky {
-  --sky: #eef0f8; --ink: #141833; --soft: #586084; --glass: rgb(255 255 255 / 0.62); --edge: rgb(60 80 200 / 0.18);
-  --fog-a: #8d9cff; --fog-b: #c3a6ff; --fog-c: #8cc8ff; --fog-o: 0.45;
-}
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) .sky {
-    --sky: #eef0f8; --ink: #141833; --soft: #586084; --glass: rgb(255 255 255 / 0.62); --edge: rgb(60 80 200 / 0.18);
-    --fog-a: #8d9cff; --fog-b: #c3a6ff; --fog-c: #8cc8ff; --fog-o: 0.45;
-  }
-}
-.sky > * { position: relative; z-index: 1; }
-
-.sky > .fog { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-.fog i { position: absolute; bottom: -22vh; width: 70vw; height: 48vh; border-radius: 50%; filter: blur(70px); opacity: var(--fog-o); }
-.fog i:nth-child(1) { left: -18vw; background: var(--fog-a); animation: fog-drift 16s ease-in-out infinite alternate; }
-.fog i:nth-child(2) { left: 22vw; bottom: -28vh; background: var(--fog-b); animation: fog-drift 21s ease-in-out -6s infinite alternate-reverse; }
-.fog i:nth-child(3) { right: -20vw; background: var(--fog-c); animation: fog-drift 18s ease-in-out -3s infinite alternate; }
-@keyframes fog-drift { from { transform: translate(-6vw, 2vh) scale(1); } to { transform: translate(8vw, -4vh) scale(1.15); } }
-
 .orb3 {
   aspect-ratio: 1; border-radius: 50%; overflow: hidden;
   background: radial-gradient(circle at 50% 62%, #0d1336 0%, #060818 62%, #020309 100%);
@@ -55,4 +29,4 @@
   from { transform: rotate(var(--tilt)) scaleY(var(--s)) rotate(0deg); }
   to { transform: rotate(var(--tilt)) scaleY(var(--s)) rotate(360deg); }
 }
-@media (prefers-reduced-motion: reduce) { .fog i, .orb3, .rib { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .orb3, .rib { animation: none !important; } }

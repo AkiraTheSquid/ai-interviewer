@@ -11,7 +11,7 @@
   const page = document.getElementById("page");
   const whoBar = document.getElementById("who");
   const POLL_MS = 5000, LIST_POLL_MS = 15000;
-  let timer = null, lastJson = "";
+  let timer = null, lastJson = "", turn = 0;   // turn: which page is current; a reply for an older one is dropped
 
   /* h("div.cls", {attrs}, ...children): an element; strings become text. */
   function h(spec, attrs, ...kids) {
@@ -48,6 +48,8 @@
     if (s < 86400) return `${Math.round(s / 3600)} h ago`;
     return when(t);
   }
+  /* The name shown for an applicant: Google gives one nearly always; the email stands in when it does not. */
+  const whoName = (who) => (who ? who.name || who.email || "Unnamed" : "Not signed in");
   const initials = (who) => (who ? (who.name || who.email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") : "?");
   const bars = (n, total) => h("span.bars", { "aria-hidden": "true" }, Array.from({ length: total }, (_, i) => h(i < n ? "i.on" : "i")));
   const RATING = { clear: "Clear", thin: "Thin", missing: "Missing", contradicted: "Contradicted" };
@@ -61,7 +63,7 @@
 
   function whoLine(who) {
     return h("div.who-line", h("span.avatar", { "aria-hidden": "true" }, initials(who)),
-      h("div.who-text", h("div.who-name", who ? who.name : "Not signed in"), who ? h("div.who-mail", who.email) : null));
+      h("div.who-text", h("div.who-name", whoName(who)), who ? h("div.who-mail", who.email) : null));
   }
 
   function blank(title, text, ...more) {
@@ -71,39 +73,165 @@
   function stop() { clearTimeout(timer); timer = null; }
   const playing = () => [...document.querySelectorAll("audio")].some((a) => !a.paused && !a.ended);
 
-  // --- the list ---------------------------------------------------------------------
+  // --- the menu --------------------------------------------------------------------
+  const side = document.getElementById("side");
+  function mark(view) {
+    side.querySelectorAll("a[data-go]").forEach((a) => {
+      if (a.dataset.go === view) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+  }
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("a[data-go]");
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0 || document.body.classList.contains("is-out")) return;
+    e.preventDefault();
+    goView(a.dataset.go === "framework" ? "framework" : null);
+  });
+
+  // --- the list: tabs, search, filter, sort ------------------------------------------
+  const TABS = [["judge", "To judge"], ["live", "In progress"], ["judged", "Judged"], ["all", "All"]];
+  const inTab = {
+    judge: (it) => it.done && it.memo !== "unavailable" && !it.judged,
+    live: (it) => !it.done,
+    judged: (it) => it.judged,
+    all: () => true,
+  };
+  const FILTERS = [["any", "All statuses"], ["ready", "Memo ready"], ["writing", "Memo being written"], ["nomemo", "No memo yet"]];
+  const passes = { any: () => true, ready: (it) => it.memo === "ready", writing: (it) => it.memo === "writing",
+    nomemo: (it) => !["ready", "writing"].includes(it.memo) };
+  const SORTS = [["new", "Newest first"], ["old", "Oldest first"], ["name", "Name A\u2013Z"], ["most", "Most answered"]];
+  const name = (it) => (it.who ? whoName(it.who) : "");
+  const sorts = {
+    new: (a, b) => (b.started || 0) - (a.started || 0),
+    old: (a, b) => (a.started || 0) - (b.started || 0),
+    name: (a, b) => name(a).localeCompare(name(b)) || (b.started || 0) - (a.started || 0),
+    most: (a, b) => b.n - a.n || (b.started || 0) - (a.started || 0),
+  };
+  const KIND = { project: "Their project", general: "Funder's general", standard: "Standard" };
+  const day = (t) => (t ? new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "\u2014");
+  const ui = { tab: null, q: "", filter: "any", sort: "new" };
+  let rows = [], funder = null, drawRows = null;
+
+  function picker(icon, label, options, value, onchange) {
+    const sel = h("select", { "aria-label": label, onchange: (e) => onchange(e.target.value) },
+      options.map(([v, t]) => { const o = h("option", { value: v }, t); if (v === value) o.selected = true; return o; }));
+    return h("label.sel", svg(icon), sel);
+  }
+  function svg(d) {
+    const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path");
+    s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", d); s.append(p);
+    return s;
+  }
+  const ICON = { search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4-4", filter: "M4 6h16M7 12h10M10 18h4",
+    sort: "M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4" };
+
+  function listPage() {
+    const counts = Object.fromEntries(TABS.map(([k]) => [k, rows.filter(inTab[k]).length]));
+    if (ui.tab == null) ui.tab = counts.judge ? "judge" : "all";
+    const tabs = h("div.tabs", { role: "tablist", "aria-label": "Applications" }, TABS.map(([k, t]) =>
+      h("button.tab", { type: "button", role: "tab", "aria-selected": String(ui.tab === k), data: { tab: k },
+        onclick: () => { ui.tab = k; tabs.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === k))); drawRows(); } },
+        t, h("span.n", String(counts[k])))));
+    const search = h("input", { type: "search", placeholder: "Search applicants or projects", "aria-label": "Search applicants or projects", value: ui.q,
+      oninput: (e) => { ui.q = e.target.value; drawRows(); } });
+    const body = h("div");
+    drawRows = () => {
+      const q = ui.q.trim().toLowerCase();
+      const shown = rows.filter(inTab[ui.tab]).filter(passes[ui.filter])
+        .filter((it) => !q || [name(it), it.who && it.who.email, it.title, it.about].some((x) => x && x.toLowerCase().includes(q)))
+        .sort(sorts[ui.sort]);
+      if (!shown.length) {
+        body.replaceChildren(h("p.none", q || ui.filter !== "any" ? "Nothing matches. Clear the search or the filter." : "Nothing here yet."));
+        return;
+      }
+      body.replaceChildren(h("table.table", h("thead", h("tr", ["Applicant and project", "Funding", "Questions", "Answered", "Status", "Last activity"].map((t) => h("th", t)))),
+        h("tbody", shown.map((it) => {
+          // The name is a real link (keyboard, new tab, copy address); a plain click anywhere on the row opens it too.
+          const open = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); go(it.sid); };
+          return h("tr", { onclick: open },
+            h("td", h("div.who-text", h("a.who-name", { href: `/review?sid=${encodeURIComponent(it.sid)}` }, whoName(it.who)),
+              it.title || it.about ? h("div.who-about", { title: it.title || it.about }, it.title || it.about) : it.who ? h("div.who-mail", it.who.email) : null)),
+            h("td", it.funding ? h("span.fund", { title: it.funding }, it.funding) : h("span.dash", { "aria-label": "Not given" }, "\u2013")),
+            h("td", KIND[it.kind] || it.kind),
+            h("td.num", bars(it.n, it.total), `${it.n}/${it.total}`),
+            h("td", chip(status(it)), it.judged ? h("span.chip", { data: { s: "judged" } }, "You judged") : null),
+            h("td", h("span.date", { title: when(it.last || it.started) }, day(it.last || it.started))));
+        }))));
+    };
+    page.replaceChildren(
+      funder ? h("p.eyebrow", funder) : null,
+      h("div.ph", h("h1", "Applications"), h("span.live", "Live data")),
+      tabs,
+      h("div.bar", h("label.search", svg(ICON.search), search),
+        picker(ICON.filter, "Filter by status", FILTERS, ui.filter, (v) => { ui.filter = v; drawRows(); }),
+        picker(ICON.sort, "Sort", SORTS, ui.sort, (v) => { ui.sort = v; drawRows(); })),
+      body);
+    drawRows();
+  }
+
   async function list() {
     stop();
+    mark("list");
+    const mine = turn;
     let data;
-    try { data = await api("/api/review/interviews"); } catch (e) { return failed(e); }
+    try { data = await api("/api/review/interviews"); } catch (e) { return mine === turn ? failed(e) : undefined; }
+    if (mine !== turn) return;
     const json = JSON.stringify(data);
     if (json !== lastJson) {
+      const first = lastJson === "";
       lastJson = json;
-      const rows = data.interviews;
+      rows = data.interviews;
+      funder = data.funder;
       if (!rows.length) {
         blank("No interviews yet", "When an applicant starts talking to Del, their interview appears here, with answers as they land and the memo when it ends.",
           h("p", "Send them the interview page: ", h("a", { href: "/" }, location.origin + "/")));
+      } else if (first || !page.querySelector(".tabs")) {
+        listPage();
       } else {
-        page.replaceChildren(
-          h("div.h", h("h1", "Interviews"), h("span", `${rows.length} · newest first`)),
-          h("table.table", h("thead", h("tr", ["Applicant", "Started", "Answered", "Status"].map((t) => h("th", t)))),
-            h("tbody", rows.map((it) => {
-              const open = () => go(it.sid);
-              return h("tr", { tabindex: 0, onclick: open, onkeydown: (e) => { if (e.key === "Enter") open(); }, "aria-label": `Open the interview of ${it.who ? it.who.name : "an applicant"}` },
-                h("td", whoLine(it.who)), h("td", { title: when(it.started) }, ago(it.started)),
-                h("td.num", bars(it.n, it.total), `${it.n}/${it.total}`),
-                h("td", chip(status(it)), it.judged ? h("span.chip", { data: { s: "judged" } }, "You judged") : null));
-            }))));
+        const counts = Object.fromEntries(TABS.map(([k]) => [k, rows.filter(inTab[k]).length]));
+        page.querySelectorAll(".tab").forEach((b) => { b.querySelector(".n").textContent = String(counts[b.dataset.tab]); });
+        drawRows();   // the search box keeps its text and focus
       }
     }
     timer = setTimeout(list, LIST_POLL_MS);
   }
 
+  // --- the framework --------------------------------------------------------------------
+  async function framework() {
+    stop();
+    mark("framework");
+    const mine = turn;
+    let f;
+    try { f = await api("/api/review/framework"); } catch (e) { return mine === turn ? failed(e) : undefined; }
+    if (mine !== turn) return;
+    if (!f.funder) return blank("No framework", "This site runs without a funder's criteria, so interviews use the standard questions.");
+    const [lo, hi] = f.scale;
+    page.replaceChildren(
+      h("p.eyebrow", f.funder),
+      h("div.ph", h("h1", "Evaluation framework")),
+      f.about ? h("p.fw-about", f.about) : null,
+      h("div.fw-meta",
+        h("span", h("b", String(f.criteria.length)), "criteria, each rated on its own"),
+        h("span", h("b", `${signed(lo)} to ${signed(hi)}`), "the funder\u2019s own scale, for your call"),
+        h("span", h("b", String(f.cases)), "published borderline cases to compare with"),
+        h("span", h("b", "0"), "weighted scores: nothing is added up")),
+      h("div.fw",
+        f.criteria.map((c, i) => h("article.fw-c",
+          h("div.fw-top", h("span.fw-n", String(i + 1).padStart(2, "0")), h("h3", c.name),
+            h("span.fw-asked", { data: { a: c.asked || "no" } }, c.asked === "yes" ? "Asked in the interview" : c.asked === "partly" ? "Partly from the interview" : "From documents")),
+          h("p.fw-says", `\u201c${c.says}\u201d `, h("a", { href: c.url, target: "_blank", rel: "noopener" }, "source")),
+          c.find_out ? h("p.fw-out", `Del listens for: ${c.find_out}`) : null)),
+        f.human_only.length ? [h("h2", "Left to a person"), h("p.fw-left", "Del does not rate these. The funder says a person must judge them."),
+          f.human_only.map((x) => h("article.fw-c", h("div.fw-top", h("h3", x.name)), h("p.fw-says", x.why, " ", h("a", { href: x.url, target: "_blank", rel: "noopener" }, "source"))))] : null));
+  }
+
   // --- one interview ---------------------------------------------------------------
   async function one(sid) {
     stop();
+    mark("list");
+    const mine = turn;
     let d;
-    try { d = await api(`/api/review/interview?sid=${encodeURIComponent(sid)}`); } catch (e) { return failed(e); }
+    try { d = await api(`/api/review/interview?sid=${encodeURIComponent(sid)}`); } catch (e) { return mine === turn ? failed(e) : undefined; }
+    if (mine !== turn) return;
     const json = JSON.stringify(d);
     if (json !== lastJson && !playing() && !document.querySelector("form[data-dirty]")) {
       lastJson = json;
@@ -118,16 +246,30 @@
     if (!d.done || d.memo.state === "writing" || playing()) timer = setTimeout(() => one(sid), POLL_MS);
   }
 
+  /* The application's short answers, as the applicant gave them: nothing here is checked.
+     A link is a link only when it is plainly a web address; anything else stays text. */
+  function application(a) {
+    if (!a) return null;
+    const row = (label, value) => (value ? [h("dt", label), h("dd", value)] : []);
+    const link = (x) => (/^https?:\/\/\S+$/i.test(x) ? h("a", { href: x, target: "_blank", rel: "noopener noreferrer" }, x) : x);
+    return h("section.appl", { "aria-label": "Application" },
+      h("h2", "Application", h("i.self", "Self-reported")),
+      h("dl", row("Project", a.title), row("Funding requested", a.funding), row("Duration", a.duration),
+        a.links && a.links.length ? [h("dt", "Links"), h("dd", a.links.map((x) => h("div", link(x))))] : []));
+  }
+
   function draw(d) {
     const st = status({ done: d.done, memo: d.memo.state });
     const kind = d.kind === "project" ? "questions about their project" : d.kind === "general" ? "the funder's general questions" : "the standard questions";
     page.replaceChildren(
-      h("button.link.back", { type: "button", onclick: () => go(null) }, "← All interviews"),
+      h("nav.crumb", { "aria-label": "Breadcrumb" }, h("button", { type: "button", onclick: () => go(null) }, "Applications"), h("span", { "aria-hidden": "true" }, "/"),
+        h("span", whoName(d.who))),
       h("div.d-head", h("span.avatar", { "aria-hidden": "true" }, initials(d.who)),
-        h("div", h("h1.d-title", d.who ? d.who.name : "Not signed in"),
+        h("div", h("h1.d-title", whoName(d.who)),
           h("p.d-meta", d.who ? h("span", d.who.email) : null, h("span", `Started ${when(d.started)}`),
             h("span", `${d.n} of ${d.total} answered`), h("span", kind))),
         chip(st)),
+      application(d.application),
       ...(d.project ? [h("details.project", { data: { k: "project" } }, h("summary", "Their written description"), h("p", d.project))] : []),
       h("div.cols", h("div.memo-col", memoPanel(d)), h("div.ans-col", answers(d))));
   }
@@ -413,7 +555,7 @@
     const nameOf = Object.fromEntries((d.criteria || []).map((c) => [c.id, c.name]));
     const qn = Object.fromEntries(d.questions.map((q) => [q.id, q.n]));
     const j = d.mine, out = [];
-    out.push(`Del's memo: ${d.who ? `${d.who.name} <${d.who.email}>` : "interview"}`, M.headline, "");
+    out.push(`Del's memo: ${d.who ? `${whoName(d.who)} <${d.who.email}>` : "interview"}`, M.headline, "");
     if (j) {
       out.push(`Your first call: ${signed(j.call)} (decided by ${j.drivers.map((id) => nameOf[id] || id).join(" and ")}). ${j.why}`);
       if (j.final) out.push(`Your final call: ${signed(j.final.call)} ${moved(j)}. ${j.final.why}`);
@@ -478,9 +620,8 @@
   async function signIn() {
     whoBar.replaceChildren();
     const btn = h("div.g-btn"), err = h("p.err", { role: "alert" });
-    document.body.classList.add("is-out");   // the sky fills the page; reload on sign-in clears it
-    page.replaceChildren(h("section.hero.sky",
-      h("div.fog", { "aria-hidden": "true" }, h("i"), h("i"), h("i")),
+    document.body.classList.add("is-out");   // no menu until signed in; reload on sign-in clears it
+    page.replaceChildren(h("section.hero",
       h("div.orb3.hero-orb", { "aria-hidden": "true" },
         h("div.ribs", h("i.rib"), h("i.rib"), h("i.rib"), h("i.rib")), h("span.orb3-rim")),
       h("h1", "Del for reviewers"),
@@ -523,8 +664,19 @@
     }
   }
 
+  function goView(view) {
+    const url = new URL(location.href);
+    url.searchParams.delete("sid");
+    if (view) url.searchParams.set("view", view); else url.searchParams.delete("view");
+    history.pushState(null, "", url);
+    lastJson = "";
+    window.scrollTo(0, 0);
+    route();
+  }
+
   function go(sid) {
     const url = new URL(location.href);
+    url.searchParams.delete("view");
     if (sid) url.searchParams.set("sid", sid); else url.searchParams.delete("sid");
     history.pushState(null, "", url);
     lastJson = "";
@@ -533,8 +685,10 @@
   }
 
   function route() {
-    const sid = new URLSearchParams(location.search).get("sid");
-    return sid ? one(sid) : list();
+    turn += 1;
+    const q = new URLSearchParams(location.search);
+    if (q.get("sid")) return one(q.get("sid"));
+    return q.get("view") === "framework" ? framework() : list();
   }
 
   async function boot() {
@@ -545,8 +699,10 @@
       me = await r.json();
     } catch (e) { return failed(e); }
     if (me.user) {
-      whoBar.replaceChildren(h("span", me.user.email), h("a.pill-btn", { href: "/" }, "Interview page"),
-        h("button.pill-btn", { type: "button", onclick: async () => {
+      whoBar.replaceChildren(
+        h("span.me", { title: me.user.email }, h("span.me-dot", { "aria-hidden": "true" }, initials(me.user)),
+          h("span.me-t", h("b", me.user.name || me.user.email), h("small", me.reviewer ? "Evaluator" : "Applicant"))),
+        h("button.ghost", { type: "button", onclick: async () => {
           try { await api("/api/auth/logout", { method: "POST", headers: WRITE }); } finally { location.reload(); }
         } }, "Sign out"));
     }

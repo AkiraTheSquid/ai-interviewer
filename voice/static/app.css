@@ -1,131 +1,139 @@
-/* The page around the orb: the sign-in screen, "your project", and the "who is signed in" corner.
-   Colours are voice.css's tokens. */
-.si {
-  min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 14px; padding: 24px; text-align: center; color: var(--text); background: var(--bg);
-  font: 16px/1.5 var(--ui-font);
-}
-.si-dot {
-  width: 96px; height: 96px; border-radius: 50%; margin-bottom: 6px;
-  background: radial-gradient(circle at 32% 28%, #fff8, transparent 46%), linear-gradient(140deg, var(--xp-from), var(--xp-to));
-  box-shadow: 0 10px 40px color-mix(in srgb, var(--xp-to) 35%, transparent);
-}
-.si-title { margin: 0; font-size: 28px; font-weight: 650; letter-spacing: -0.01em; }
-.si-note { margin: 0 0 10px; max-width: 30ch; color: var(--muted); }
-.si-btn { min-height: 44px; color-scheme: light; }
-.si-err { margin: 0; min-height: 1.5em; max-width: 34ch; font-size: 14px; color: rgb(var(--danger-rgb)); }
+/* The applicant's pages around the orb: the front page (signed out), "before you start",
+   "your project". The colours, the top bar and the left column are shell.css's (the same
+   frame as the reviewer's page, after Aditi's Grant Intelligence mockup). */
+.stage { flex: 1 1 0; min-width: 0; }
 
-.who {
-  position: fixed; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); z-index: 2;
-  display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px);
-  font: 13px/1.2 var(--ui-font); color: var(--muted);
+/* The steps on the left: where the applicant is. Not links: the order is fixed. */
+.side-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; counter-reset: step; }
+.side-steps li {
+  counter-increment: step; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px;
+  font-size: 14px; color: var(--text-muted);
 }
-.who-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40vw; }
-.who-out, .who-new, .who-review {
-  font: inherit; color: var(--text); background: transparent; border: 1px solid var(--border-strong); border-radius: 999px;
-  padding: 6px 12px; cursor: pointer;
+.side-steps li::before {
+  content: counter(step); flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  font: 500 11px/1 var(--mono); border: 1px solid var(--border-strong); color: var(--text-muted);
 }
-.who-new[hidden] { display: none; }
-.who-review { text-decoration: none; white-space: nowrap; }
-.who-out:hover, .who-new:hover, .who-review:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
-.who-out:focus-visible, .who-new:focus-visible, .who-review:focus-visible { outline: 2px solid var(--xp-to); outline-offset: 2px; }
+.side-steps li[data-done] { color: var(--text-secondary); }
+.side-steps li[data-done]::before { content: "\2713"; background: var(--accent); border-color: var(--accent); color: var(--card); }
+.side-steps li[aria-current="step"] { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.side-steps li[aria-current="step"]::before { border-color: var(--accent); color: var(--accent); }
+
+/* A page of the interview's setup: a heading, then one card. */
+.pg { max-width: 760px; margin: 0 auto; padding: 30px 40px 80px; }
+.pg-h { margin: 0 0 22px; }
+.pg-h h1 { margin: 0; font-size: 28px; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
+.eyebrow { margin: 0 0 4px; font-size: 12.5px; font-weight: 500; color: var(--text-muted); }
+.pg-note { margin: 0; max-width: 62ch; font-size: 14.5px; color: var(--text-secondary); }
+.card { display: grid; gap: 18px; padding: 22px 24px; background: var(--card); border: 1px solid var(--border-subtle); border-radius: 12px; }
+.card-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px;
+  padding-top: 18px; border-top: 1px solid var(--border-subtle);
+}
+.card-foot .pj-go { margin-left: auto; }
+
+.si-btn { min-height: 44px; color-scheme: light; }
+.si-err { margin: 0; font-size: 13.5px; color: var(--bad); }
+.si-err:empty { display: none; }
 
 /* Consent: before the project and the orb. */
-.cs { gap: 16px; }
-.cs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; width: min(520px, 100%); text-align: left; }
-.cs-list li {
-  padding: 12px 16px; border: 1px solid var(--border-strong); border-radius: 14px; color: var(--muted);
-  background: color-mix(in srgb, var(--text) 3%, var(--bg));
-}
-.cs-list b { color: var(--text); }
-.cs-note { margin: 0; max-width: 46ch; font-size: 14px; color: var(--muted); }
-.cs .pj-go:focus-visible { outline: 2px solid var(--xp-to); outline-offset: 2px; }
+.cs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; font-size: 14.5px; color: var(--text-secondary); }
+.cs-list li { position: relative; padding-left: 18px; }
+.cs-list li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.cs-list b { color: var(--text-primary); font-weight: 600; }
+.cs-note { margin: 0; flex: 1 1 240px; font-size: 13px; color: var(--text-muted); }
 
-/* "Your project": one box and one button, before the orb. */
-.pj { gap: 12px; }
-.pj .pj-note { max-width: 46ch; }
-.pj-text {
-  width: min(560px, 100%); min-height: 180px; resize: vertical; padding: 12px 14px; text-align: left;
-  font: 15px/1.5 var(--ui-font); color: var(--text); background: color-mix(in srgb, var(--text) 4%, var(--bg));
-  border: 1px solid var(--border-strong); border-radius: 12px;
+/* "Application": the description and a few short answers, before the orb. */
+.ap-fund {
+  margin: 0; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
+  background: var(--accent-soft); border-radius: 9px; font-size: 14px;
 }
-.pj-text::placeholder { color: var(--muted); }
-.pj-text:focus-visible, .pj-go:focus-visible, .pj-skip:focus-visible, .pj-back:focus-visible { outline: 2px solid var(--xp-to); outline-offset: 2px; }
-.pj-go {
-  min-height: 44px; padding: 10px 22px; border: 0; border-radius: 999px; cursor: pointer;
-  font: 600 16px/1.2 var(--ui-font); color: var(--bg); background: var(--text);   /* readable in both themes */
+.ap-fund span { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
+.ap-fund small { flex: 1 1 100%; font-size: 12.5px; color: var(--text-muted); }
+.ap-f { display: grid; gap: 6px; min-width: 0; }
+.ap-l { font-size: 13.5px; font-weight: 500; }
+.ap-l small { margin-left: 8px; font-size: 12.5px; font-weight: 400; color: var(--text-muted); }
+.ap-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.ap-in, .pj-text {
+  width: 100%; padding: 9px 12px; font: 14.5px/1.5 var(--sans); color: var(--text-primary); background: var(--card);
+  border: 1px solid var(--border-strong); border-radius: 9px;
 }
-.pj-go:disabled { cursor: progress; opacity: 0.75; }
+textarea.ap-in { resize: vertical; }
+.pj-text { min-height: 120px; resize: vertical; padding: 11px 13px; font-size: 15px; line-height: 1.55; }
+.ap-in::placeholder, .pj-text::placeholder { color: var(--text-muted); }
+.ap-in:focus-visible, .pj-text:focus-visible, .pj-go:focus-visible, .pj-skip:focus-visible, .pj-back:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.pj-go {   /* the one main button of a page */
+  height: 40px; padding: 0 18px; border: 1px solid var(--accent); border-radius: 9px; cursor: pointer;
+  font: 500 14.5px/1 var(--sans); color: var(--card); background: var(--accent);
+}
+.pj-go:hover { filter: brightness(1.2); }
+.pj-go:disabled { cursor: progress; opacity: 0.75; filter: none; }
 .pj[data-busy="1"] .pj-go { animation: pj-wait 1.6s ease-in-out infinite; }
 @keyframes pj-wait { 50% { opacity: 0.5; } }
 @media (prefers-reduced-motion: reduce) { .pj[data-busy="1"] .pj-go { animation: none; } }
 .pj-skip, .pj-back {
-  font: 14px/1.4 var(--ui-font); color: var(--muted); background: none; border: 0; padding: 6px 8px; cursor: pointer;
+  font: 13.5px/1.4 var(--sans); color: var(--text-muted); background: none; border: 0; padding: 6px 0; cursor: pointer;
   text-decoration: underline; text-underline-offset: 3px;
 }
-.pj-skip:disabled { visibility: hidden; }
-.pj[data-busy="1"] .pj-back { visibility: hidden; }
-.pj .si-err { max-width: 46ch; }
+.pj-skip:hover, .pj-back:hover { color: var(--text-primary); }
+.pj-skip:disabled, .pj[data-busy="1"] .pj-back { visibility: hidden; }
 
-
-/* ---- the front page (signed out): one screen. The sky, the fog and the glass orb are in
-   orb.css (shared with the reviewer sign-in page and the interview); this is the layout. ---- */
+/* ---- the front page (signed out): Del's orb, what Del is, and a door for each visitor ---- */
 .home {
-  position: relative; isolation: isolate; height: 100dvh; overflow-y: auto; overflow-x: hidden;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: clamp(10px, 2vh, 20px); padding: 48px 20px 24px; text-align: center;
-  font: 16px/1.5 var(--ui-font);
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  gap: 14px; max-width: 860px; margin: 0 auto; padding: clamp(28px, 7vh, 72px) 20px 48px;
 }
-.home .orb3 { width: clamp(120px, 22vh, 230px); margin-bottom: 6px; animation: orb-float 7s ease-in-out infinite; }
+.home .orb3 { position: relative; width: clamp(104px, 18vh, 168px); margin-bottom: 8px; animation: orb-float 7s ease-in-out infinite; }
+.home-hello { margin: 0; font-size: 12.5px; font-weight: 500; color: var(--text-muted); }
+.home-title { margin: 0; font-size: clamp(26px, 4vw, 38px); line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; }
+.home-sub { margin: 0; max-width: 62ch; font-size: 15px; color: var(--text-secondary); }
 
-.home-hello { margin: 0; font-size: 14px; color: var(--soft); letter-spacing: 0.01em; }
-.home-title { margin: 0; font-size: clamp(26px, min(4.2vw, 5.4vh), 42px); line-height: 1.22; font-weight: 700; letter-spacing: -0.02em; }
-.home-sub { margin: -4px 0 0; max-width: 64ch; font-size: clamp(14px, 1.9vh, 16.5px); line-height: 1.5; color: var(--soft); }
-
-/* the two doors: frosted glass */
-.doors { display: grid; grid-template-columns: repeat(2, minmax(0, 320px)); gap: 12px; margin-top: clamp(6px, 2vh, 18px); }
+.doors { display: grid; grid-template-columns: repeat(2, minmax(0, 330px)); gap: 14px; margin-top: 14px; }
 .door {
-  display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 18px 18px 20px;
-  background: var(--glass); border: 1px solid var(--edge); border-radius: 22px;
-  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 14px; padding: 20px;
+  background: var(--card); border: 1px solid var(--border-subtle); border-radius: 12px;
 }
-.door h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--soft); }
-.door .si-err { min-height: 0; }
+.door h2 { margin: 0; font-size: 16px; font-weight: 600; }
 .door-go {
-  display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 22px; border-radius: 999px;
-  color: #fff; text-decoration: none; font-weight: 600; font-size: 15px; background: #1f6bff;
-  box-shadow: 0 6px 24px -6px rgb(31 107 255 / 0.7); transition: transform 0.15s, box-shadow 0.15s;
+  display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 18px; border-radius: 9px;
+  color: var(--card); background: var(--accent); border: 1px solid var(--accent); text-decoration: none; font-weight: 500; font-size: 14.5px;
 }
-.door-go:hover { transform: translateY(-1px); box-shadow: 0 10px 28px -6px rgb(31 107 255 / 0.85); }
-.door-go:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.door-go:hover { filter: brightness(1.2); }
+.door-go:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 
-/* the research: one pill, cycling */
+/* the research: one line, cycling */
 .tick {
-  display: inline-flex; align-items: center; gap: 10px; max-width: min(640px, 100%); margin: clamp(4px, 1.6vh, 14px) 0 0;
-  padding: 7px 16px 7px 8px; border-radius: 999px; font-size: 13px; color: var(--soft);
-  background: var(--glass); border: 1px solid var(--edge); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  display: inline-flex; align-items: center; gap: 10px; max-width: min(640px, 100%); margin: 14px 0 0;
+  padding: 6px 14px 6px 6px; border-radius: 999px; font-size: 13px; color: var(--text-secondary);
+  background: var(--card); border: 1px solid var(--border-subtle);
 }
-.tick-tag { flex: none; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; color: var(--ink); background: rgb(var(--glow) / 0.22); }
+.tick-tag { flex: none; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; color: var(--accent); background: var(--accent-soft); }
 .tick-text { text-align: left; transition: opacity 0.35s, transform 0.35s; }
 .tick-text.is-out { opacity: 0; transform: translateY(4px); }
-.tick-text b { color: var(--ink); }
-.tick-text small { font-size: 12px; opacity: 0.8; white-space: nowrap; }
+.tick-text b { color: var(--text-primary); }
+.tick-text small { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
 
 @media (max-width: 700px) {
-  .home { justify-content: flex-start; padding-top: 48px; }
-  .home .orb3 { width: 132px; }
+  .pg { padding: 20px 14px 60px; }
+  .pg-h h1 { font-size: 24px; }
+  .card { padding: 16px; }
+  .ap-row { grid-template-columns: 1fr; gap: 18px; }
+  .home .orb3 { width: 112px; }
   .doors { grid-template-columns: minmax(0, 340px); width: 100%; justify-content: center; }
-  .door { padding: 14px 16px 16px; gap: 10px; }
-  .tick { border-radius: 18px; align-items: flex-start; }
+  .tick { border-radius: 14px; align-items: flex-start; }
+}
+@media (max-width: 560px) {   /* signed in on a phone: "New interview" and "Sign out" need the bar, so the
+                                 switch (reviewers only) shrinks to its one link, "Evaluator" */
+  .top:has(#who > *) .role a[aria-current="page"], .top:has(#who > *) .brand-t { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .tick-text { transition: none; } }
+
 /* ---- first visit: "Hello", "I'm Del", then the page rises in (introOnce in app.js) ---- */
 .home > .intro {
   position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; cursor: pointer;
-  background: var(--sky); animation: intro-out 0.7s ease 2.5s both;
+  background: var(--bg); animation: intro-out 0.7s ease 2.5s both;
 }
 .intro-word {
-  grid-area: 1 / 1; font-size: 19px; font-weight: 500; letter-spacing: 0.02em; color: var(--ink); opacity: 0;
+  grid-area: 1 / 1; font-size: 19px; font-weight: 500; letter-spacing: 0.02em; color: var(--text-primary); opacity: 0;
   animation: intro-word 1.15s ease both;
 }
 .intro-word:nth-child(1) { animation-delay: 0.25s; }
@@ -141,6 +149,4 @@
 .has-intro .doors { animation-delay: 3.2s; }
 .has-intro .tick { animation-delay: 3.4s; }
 @keyframes intro-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-.has-intro > .fog { animation: intro-fog 1.6s ease 2.4s both; }
-@keyframes intro-fog { from { opacity: 0; } to { opacity: 1; } }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

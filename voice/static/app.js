@@ -1,11 +1,14 @@
 /* The page around the orb: who is signed in, and the applicant's project.
+   The frame (top bar, the steps on the left) is in index.html and shell.css, the same
+   as the reviewer's page; each screen here is drawn into #stage.
 
    Sign-in is with Google only (ported from the AIS-Match app). Google's own
    script draws the button and hands back a signed credential; the server
    checks it and sets a session cookie. When the server has no Google client
    set (local use), there is no sign-in and the orb is simply shown.
 
-   Before a new interview the applicant may describe their project. The
+   Before a new interview the applicant may fill in a short application (a
+   description of the project, and its title, funding, duration and links). The
    server then writes the questions about that project (10 to 30 s) and the
    orb opens on them; skipped, the orb opens on the general questions. The
    page never sees the questions either way: only the id of the sitting. */
@@ -20,8 +23,23 @@
     return n;
   };
 
+  const stage = document.getElementById("stage");
+  const roleNav = document.getElementById("role");
+  const head = (title) => el("header", "pg-h", el("p", "eyebrow", "Research interview"), el("h1", "", title));
+
   function message(text) {
-    document.body.append(el("main", "si", el("h1", "si-title", "Del"), el("p", "si-note", text)));
+    stage.append(el("main", "pg", el("header", "pg-h", el("h1", "", "Del")), el("p", "pg-note", text)));
+  }
+
+  /* The steps on the left: the one being done now, and a tick on those before it. */
+  function step(now) {
+    const items = [...document.querySelectorAll("#steps li")];
+    const at = items.findIndex((li) => li.dataset.step === now);
+    items.forEach((li, i) => {
+      if (i === at) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+      if (i < at) li.dataset.done = "1"; else delete li.dataset.done;
+    });
+    document.getElementById("side").hidden = false;
   }
 
   function googleScript() {
@@ -55,6 +73,8 @@
     intro.addEventListener("animationend", (e) => { if (e.target === intro) end(); });
   }
 
+  const link = (href, text, cls) => { const a = el("a", cls, text); a.href = href; return a; };
+
   async function signInScreen(clientId) {
     const btn = el("div", "si-btn");
     btn.id = "g-btn";
@@ -63,7 +83,6 @@
     /* The front page, on one screen: Del's orb, what Del is, a door for each kind of visitor
        (the applicant signs in here; reviewers have their own page and sign-in), and a pill
        that cycles the three findings the reviewer side is built on. */
-    const link = (href, text, cls) => { const a = el("a", cls, text); a.href = href; return a; };
     const deco = (node) => { node.setAttribute("aria-hidden", "true"); return node; };
     const FACTS = [
       ["47%", "of reviews moved after seeing others\u2019 scores, so you judge first", "Teplitskiy et al."],
@@ -77,8 +96,8 @@
     };
     showFact(0);
     const tick = el("p", "tick", el("span", "tick-tag", "Research"), factText);
-    document.body.append(el("main", "home sky",
-      deco(el("div", "fog", el("i", ""), el("i", ""), el("i", ""))),
+    roleNav.hidden = false;
+    stage.append(el("main", "home",
       deco(el("div", "orb3", el("div", "ribs", el("i", "rib"), el("i", "rib"), el("i", "rib"), el("i", "rib")), el("span", "orb3-rim"))),
       el("p", "home-hello", "Hi, I\u2019m Del"),
       el("h1", "home-title", "Hear every applicant.", el("br"), "Judge before the AI does."),
@@ -125,34 +144,55 @@
     }
   }
 
-  /* "Your project": resolves when the orb may be shown, with the id of the
+  /* "Application": resolves when the orb may be shown, with the id of the
      sitting prepared for it (null = skipped). `back`: there is an interview
      to go back to (the applicant asked for a new one). */
   function projectScreen(limits, back) {
     return new Promise((resolve) => {
       const box = el("textarea", "pj-text");
       box.maxLength = limits.max;
-      box.rows = 9;
+      box.rows = 5;
       box.placeholder = "What you plan to do, why it matters, what you have done so far, and what the money is for.";
-      box.setAttribute("aria-label", "Your project");
+      box.id = "ap-text";
+      // The short answers beside the description: all optional, kept with the interview for the reviewer.
+      // Del reads the title, funding and duration with the description; the links are the reviewer's only.
+      const field = (id, label, node, hint) => {
+        node.id = id;
+        const l = el("label", "ap-f", el("span", "ap-l", label, ...(hint ? [el("small", "", hint)] : [])), node);
+        l.htmlFor = id;
+        return l;
+      };
+      const input = (max, placeholder) => {
+        const i = el("input", "ap-in");
+        i.type = "text"; i.maxLength = max; i.placeholder = placeholder; i.autocomplete = "off";
+        return i;
+      };
+      const title = input(140, "A few words"), funding = input(60, "$30,000"), duration = input(60, "4 months");
+      const links = el("textarea", "ap-in");
+      links.rows = 2; links.maxLength = 1000; links.placeholder = "https://\u2026";
       const go = el("button", "pj-go", "Prepare my interview");
       const skip = el("button", "pj-skip", "Skip this: ask me general questions");
       const err = el("p", "si-err");
       err.setAttribute("role", "alert");
-      const kids = [el("h1", "si-title", "Your project"),
-        el("p", "si-note pj-note", "Paste a short description of your project. Del reads it and asks about it, aloud. "
-          + "It is kept with your interview for the reviewer."),
-        box, go, skip];
-      if (back) {
-        const stay = el("a", "pj-back", "Back to the interview I started");
-        stay.href = "/";
-        kids.push(stay);
-      }
-      const screen = el("main", "si pj", ...kids, err);
+      const foot = el("div", "card-foot", skip);
+      if (back) foot.append(link("/", "Back to the interview I started", "pj-back"));
+      foot.append(go);
+      const screen = el("main", "pg pj", head("Application"),
+        el("section", "card",
+          // Whose criteria the questions follow, and that this is not an application to that fund.
+          ...(limits.funder ? [el("p", "ap-fund", el("span", "", "Criteria"), el("b", "", limits.funder),
+            el("small", "", "A prototype: not run by the fund, and not an application to it."))] : []),
+          el("p", "pg-note", "Del reads this and asks about it, aloud. The reviewer sees it too."),
+          field("ap-title", "Project title", title),
+          field("ap-text", "Short description", box),
+          el("div", "ap-row", field("ap-funding", "Funding requested", funding), field("ap-duration", "Duration", duration)),
+          field("ap-links", "Links", links, "Optional, one per line. For the reviewer: Del does not open them."),
+          err, foot));
       for (const b of [go, skip]) b.type = "button";
       const done = (sid) => { screen.remove(); resolve(sid || null); };
       const busy = (on) => {
-        go.disabled = skip.disabled = box.readOnly = on;
+        go.disabled = skip.disabled = on;
+        for (const f of [box, title, funding, duration, links]) f.readOnly = on;
         go.textContent = on ? "Del is reading your project…" : "Prepare my interview";
         screen.dataset.busy = on ? "1" : "0";
       };
@@ -167,7 +207,7 @@
         }
         busy(true);
         try {
-          const r = await fetch("/api/voice/project", { method: "POST", headers: WRITE, body: JSON.stringify({ text }) });
+          const r = await fetch("/api/voice/project", { method: "POST", headers: WRITE, body: JSON.stringify({ text, title: title.value, funding: funding.value, duration: duration.value, links: links.value }) });
           if (r.ok) {
             const s = await r.json();
             // The orb goes on from this sitting; "?new=1" would make it start another.
@@ -186,8 +226,9 @@
         }
         busy(false);
       });
-      document.body.append(screen);
-      box.focus();
+      step("project");
+      stage.append(screen);
+      title.focus();
     });
   }
 
@@ -200,20 +241,22 @@
       const item = (b, text) => el("li", "", el("b", "", b), " " + text);
       const yes = el("button", "pj-go", "I agree, continue");
       yes.type = "button";
-      const screen = el("main", "si cs",
-        el("h1", "si-title", "Before you start"),
-        el("ul", "cs-list",
-          item("Del is an AI.", "It asks the questions aloud and listens. You can type your answers instead."),
-          item("Your answers are recorded.", "The recording and a transcript are kept with your interview."),
-          item("Who sees them:", "the funder\u2019s reviewers. Your answers go to OpenAI to turn speech into text and to help write the reviewers\u2019 summary."),
-          item("People decide.", "Del gives no score. A reviewer makes the call.")),
-        el("p", "cs-note", "Del is a hackathon prototype. Pause any time, or close the page to stop."),
-        yes);
+      const screen = el("main", "pg cs", head("Before you start"),
+        el("section", "card",
+          el("ul", "cs-list",
+            item("Del is an AI.", "It asks the questions aloud and listens. You can type your answers instead."),
+            item("Your answers are recorded.", "The recording and a transcript are kept with your interview."),
+            item("Who sees them:", "the funder\u2019s reviewers. Your answers go to OpenAI to turn speech into text and to help write the reviewers\u2019 summary."),
+            item("People decide.", "Del gives no score. A reviewer makes the call.")),
+          el("div", "card-foot",
+            el("p", "cs-note", "Del is a hackathon prototype. Pause any time, or close the page to stop."),
+            yes)));
       yes.addEventListener("click", () => {
         screen.remove();
         resolve();
       });
-      document.body.append(screen);
+      step("consent");
+      stage.append(screen);
       yes.focus();
     });
   }
@@ -222,18 +265,20 @@
   async function ready(limits, has) {
     const wantsNew = new URL(location.href).searchParams.has("new");
     if (wantsNew || !has) await consent();
+    if (!limits) document.querySelector('#steps [data-step="project"]').hidden = true;   // no funder: nothing to describe
     const prepared = limits && (wantsNew || !has) ? await projectScreen(limits, wantsNew && has) : null;
-    window.DelVoice.mount(document.body, prepared);
+    step("interview");
+    window.DelVoice.mount(stage, prepared);
   }
 
   function interview(user, limits, has, reviewer) {
-    const again = el("button", "who-new", "New interview");
+    const again = el("button", "pill-btn", "New interview");
     again.type = "button";
     again.addEventListener("click", () => {
       window.DelVoice.pause();
       location.href = "/?new=1";
     });
-    const out = el("button", "who-out", "Sign out");
+    const out = el("button", "ghost", "Sign out");
     out.type = "button";
     out.addEventListener("click", async () => {
       out.disabled = true;
@@ -250,17 +295,15 @@
       try { localStorage.removeItem("del_voice_sid"); } catch (_) { /* private window */ }
       location.reload();
     });
-    const name = el("span", "who-name", user.name || user.email);
-    name.title = user.email;
+    const shown = user.name || user.email;
+    const initials = shown.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+    const dot = el("span", "me-dot", initials);
+    dot.setAttribute("aria-hidden", "true");
+    const me = el("span", "me", dot, el("span", "me-t", el("b", "", shown), el("small", "", "Applicant")));
+    me.title = user.email;
     again.hidden = true;   // offered beside the orb, not on "Your project" (that is already a new one)
-    const bar = el("header", "who", name);
-    if (reviewer) {   // the funder's people only
-      const review = el("a", "who-review", "Reviewer page");
-      review.href = "/review";
-      bar.append(review);
-    }
-    bar.append(again, out);
-    document.body.append(bar);
+    roleNav.hidden = !reviewer;   // Applicant | Evaluator: the funder's people only
+    document.getElementById("who").append(me, again, out);
     ready(limits, has).then(() => { again.hidden = false; });
   }
 
@@ -275,6 +318,7 @@
       return;
     }
     if (!cfg.google_client_id) {   // local: no sign-in; the sitting is the one this browser remembers
+      roleNav.hidden = false;
       let mine = null;
       try { mine = localStorage.getItem("del_voice_sid"); } catch (_) { /* private window */ }
       ready(cfg.project, !!mine);

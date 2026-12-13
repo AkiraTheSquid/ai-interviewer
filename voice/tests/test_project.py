@@ -71,7 +71,7 @@ def judge(sid: str, **over):
 
 
 def test_the_page_is_told_it_may_ask_for_the_project():
-    limits = {"min": server.PROJECT_MIN, "max": server.PROJECT_MAX}
+    limits = {"min": server.PROJECT_MIN, "max": server.PROJECT_MAX, "funder": EV["name"]}   # whose criteria: shown on the form
     assert c.get("/api/config").json() == {"google_client_id": "", "project": limits}
 
 
@@ -141,6 +141,66 @@ def test_nothing_about_what_a_question_tests_reaches_the_page():
         assert "probe-" not in text and "listening" not in text and "criterion" not in text and "decide" not in text
         for crit in EV["criteria"]:
             assert crit["id"] not in text, crit["id"]   # the ids the page sees are q01 …, not the writer's names
+
+
+def test_the_list_shows_the_funder_and_a_line_of_each_project():
+    fresh_limits()
+
+    async def model(project):
+        return about_my_project()
+
+    with stand_in(model):
+        sid = c.post("/api/voice/project", json={"text": "  " + PROJECT.replace(" ", "\n ", 3)}).json()["sid"]
+    plain = c.post("/api/voice/session").json()["sid"]
+    data = c.get("/api/review/interviews").json()
+    assert data["funder"] == EV["name"]
+    row = {x["sid"]: x for x in data["interviews"]}
+    about = row[sid]["about"]
+    assert about.endswith("\u2026") and len(about) <= server.ABOUT_MAX + 1 and "\n" not in about
+    assert " ".join(PROJECT.split()).startswith(about[:-1])
+    assert row[plain]["about"] is None
+
+
+def test_an_application_keeps_its_short_answers_and_the_model_reads_them():
+    fresh_limits()
+    read = []
+
+    async def model(project):
+        read.append(project)
+        return about_my_project()
+
+    long = "https://example.org/paper?sig=" + "x" * 300   # a long address is kept whole: cut short it opens nothing
+    links = long + "\n\n  not a link \n" + "\n".join(f"https://example.org/{i}" for i in range(9))
+    with stand_in(model):
+        sid = c.post("/api/voice/project", json={"text": PROJECT, "title": "  Telling sandbagging\n apart ", "funding": "$48,000",
+                                                 "duration": "6 months", "links": links}).json()["sid"]
+        bare = c.post("/api/voice/project", json={"text": PROJECT}).json()["sid"]
+        # an answer that is too long starts nothing, and the model is not asked
+        assert c.post("/api/voice/project", json={"text": PROJECT, "title": "x" * 141}).status_code == 422
+    # one line each, above the description; a pasted line break does not make a heading of its own
+    brief = "Project title: Telling sandbagging apart\nFunding requested: $48,000\nDuration: 6 months\n\n" + PROJECT
+    assert read == [brief, PROJECT]
+    row = {x["sid"]: x for x in c.get("/api/review/interviews").json()["interviews"]}
+    assert (row[sid]["title"], row[sid]["funding"]) == ("Telling sandbagging apart", "$48,000")
+    assert (row[bare]["title"], row[bare]["funding"]) == (None, None)
+    one = c.get(f"/api/review/interview?sid={sid}").json()
+    assert one["project"] == PROJECT   # the description as they wrote it; the short answers are beside it
+    assert one["application"] == {"title": "Telling sandbagging apart", "funding": "$48,000", "duration": "6 months",
+                                  "links": [long, "not a link", "https://example.org/0",
+                                            "https://example.org/1", "https://example.org/2"]}
+    assert len(one["application"]["links"]) == server.LINKS_MAX
+    assert c.get(f"/api/review/interview?sid={bare}").json()["application"] is None
+    # the memo is written from the same brief the questions were
+    assert server._sitting(sid)["project"] == read[0] and server._sitting(bare)["project"] == PROJECT
+
+
+def test_the_framework_is_the_funders_criteria_in_their_words():
+    f = c.get("/api/review/framework").json()
+    assert f["funder"] == EV["name"] and f["scale"] == [server.CALL_MIN, server.CALL_MAX]
+    assert [x["id"] for x in f["criteria"]] == [x["id"] for x in EV["criteria"]]
+    assert [x["asked"] for x in f["criteria"]] == [x["interview"] for x in EV["criteria"]]
+    assert all(x["says"] and x["url"].startswith("http") for x in f["criteria"])
+    assert len(f["human_only"]) == len(EV.get("human_only") or []) and f["cases"] == len(EV.get("cases") or [])
 
 
 def test_a_description_that_is_too_short_or_too_long_starts_nothing():
