@@ -555,7 +555,11 @@
     }
     try { sid = localStorage.getItem(SID_KEY) || null; } catch (_) { sid = null; }
     if (mine) { sid = mine; store(mine); }   // also where the browser keeps nothing (a private window)
-    const orb = el("button", "vm-orb", el("span", "vm-icon vm-icon-play", icon("play")),
+    // Del's glass orb (orb.css): rings of light orbiting inside, then the rim, then the icons.
+    const orb = el("button", "vm-orb",
+                   el("span", "ribs", el("i", "rib"), el("i", "rib"), el("i", "rib"), el("i", "rib")),
+                   el("span", "orb3-rim"),
+                   el("span", "vm-icon vm-icon-play", icon("play")),
                    el("span", "vm-icon vm-icon-mic", icon("micOff")));
     const say = el("p", "vm-say");
     say.setAttribute("aria-hidden", "true");

@@ -57,65 +57,15 @@
 .pj .si-err { max-width: 46ch; }
 
 
-/* ---- the front page (signed out): one screen. Night sky, a glass orb with orbiting light,
-   a slow aurora along the bottom; light mode keeps the orb on a pale sky. ---- */
+/* ---- the front page (signed out): one screen. The sky, the fog and the glass orb are in
+   orb.css (shared with the reviewer sign-in page and the interview); this is the layout. ---- */
 .home {
-  --sky: #03040b; --ink: #eef0ff; --soft: #9aa2c8; --glass: rgb(255 255 255 / 0.05); --edge: rgb(150 170 255 / 0.22);
-  --glow: 92 124 255; --fog-a: #3346c9; --fog-b: #6a3fd0; --fog-c: #1c5fd0; --fog-o: 0.55;
   position: relative; isolation: isolate; height: 100dvh; overflow-y: auto; overflow-x: hidden;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: clamp(12px, 2.4vh, 22px); padding: 56px 20px 28px; text-align: center;
-  background: var(--sky); color: var(--ink); font: 16px/1.5 var(--ui-font);
+  font: 16px/1.5 var(--ui-font);
 }
-:root[data-theme="light"] .home {
-  --sky: #eef0f8; --ink: #141833; --soft: #586084; --glass: rgb(255 255 255 / 0.62); --edge: rgb(60 80 200 / 0.18);
-  --fog-a: #8d9cff; --fog-b: #c3a6ff; --fog-c: #8cc8ff; --fog-o: 0.45;
-}
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) .home {
-    --sky: #eef0f8; --ink: #141833; --soft: #586084; --glass: rgb(255 255 255 / 0.62); --edge: rgb(60 80 200 / 0.18);
-    --fog-a: #8d9cff; --fog-b: #c3a6ff; --fog-c: #8cc8ff; --fog-o: 0.45;
-  }
-}
-.home > * { position: relative; z-index: 1; }
-
-/* aurora: three soft blobs drifting along the bottom */
-.home > .fog { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-.fog i { position: absolute; bottom: -22vh; width: 70vw; height: 48vh; border-radius: 50%; filter: blur(70px); opacity: var(--fog-o); }
-.fog i:nth-child(1) { left: -18vw; background: var(--fog-a); animation: fog-drift 16s ease-in-out infinite alternate; }
-.fog i:nth-child(2) { left: 22vw; bottom: -28vh; background: var(--fog-b); animation: fog-drift 21s ease-in-out -6s infinite alternate-reverse; }
-.fog i:nth-child(3) { right: -20vw; background: var(--fog-c); animation: fog-drift 18s ease-in-out -3s infinite alternate; }
-@keyframes fog-drift { from { transform: translate(-6vw, 2vh) scale(1); } to { transform: translate(8vw, -4vh) scale(1.15); } }
-
-/* the orb: dark glass, a rim of light, three rings of light orbiting inside it */
-.orb3 {
-  width: clamp(140px, 27vh, 240px); aspect-ratio: 1; border-radius: 50%; overflow: hidden; margin-bottom: 6px;
-  background: radial-gradient(circle at 50% 62%, #0d1336 0%, #060818 62%, #020309 100%);
-  box-shadow: 0 0 80px rgb(var(--glow) / 0.28), 0 0 0 1px rgb(var(--glow) / 0.18);
-  animation: orb-float 7s ease-in-out infinite;
-}
-@keyframes orb-float { 50% { transform: translateY(-6px); } }
-.orb3-rim {
-  position: absolute; inset: 0; border-radius: 50%;
-  background: radial-gradient(circle at 72% 22%, rgb(170 195 255 / 0.4), transparent 38%);
-  box-shadow: inset 5px -6px 18px rgb(150 180 255 / 0.45), inset -10px 14px 40px rgb(0 0 0 / 0.6);
-}
-.ribs { position: absolute; inset: 0; filter: drop-shadow(0 0 3px rgb(var(--glow))) drop-shadow(0 0 10px rgb(var(--glow) / 0.8)); }
-.rib {   /* a ring with a comet of light running round it; squashed and tilted it reads as an orbit */
-  --tilt: 0deg; --s: 0.5; --t: 9s; --w: 2.5px;
-  position: absolute; inset: 7%; border-radius: 50%;
-  background: conic-gradient(rgb(120 150 255 / 0.14) 0 52%, rgb(120 150 255 / 0.35) 72%, rgb(215 225 255) 97%, rgb(120 150 255 / 0.14) 100%);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--w)), #000 calc(100% - var(--w) + 0.5px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - var(--w)), #000 calc(100% - var(--w) + 0.5px));
-  animation: rib-orbit var(--t) linear infinite;
-}
-.rib:nth-child(2) { --tilt: 64deg; --s: 0.3; --t: 11s; inset: -6% 6%; animation-direction: reverse; }
-.rib:nth-child(3) { --tilt: -36deg; --s: 0.72; --t: 14s; inset: 15%; --w: 2px; }
-.rib:nth-child(4) { --tilt: 20deg; --s: 0.18; --t: 7s; inset: 2% -10%; --w: 3px; animation-direction: reverse; }
-@keyframes rib-orbit {
-  from { transform: rotate(var(--tilt)) scaleY(var(--s)) rotate(0deg); }
-  to { transform: rotate(var(--tilt)) scaleY(var(--s)) rotate(360deg); }
-}
+.home .orb3 { width: clamp(140px, 27vh, 240px); margin-bottom: 6px; animation: orb-float 7s ease-in-out infinite; }
 
 .home-hello { margin: 0; font-size: 14px; color: var(--soft); letter-spacing: 0.01em; }
 .home-title { margin: 0; font-size: clamp(26px, min(4.2vw, 5.4vh), 42px); line-height: 1.22; font-weight: 700; letter-spacing: -0.02em; }
@@ -151,12 +101,12 @@
 
 @media (max-width: 700px) {
   .home { justify-content: flex-start; padding-top: 48px; }
-  .orb3 { width: 132px; }
+  .home .orb3 { width: 132px; }
   .doors { grid-template-columns: minmax(0, 340px); width: 100%; justify-content: center; }
   .door { padding: 14px 16px 16px; gap: 10px; }
   .tick { border-radius: 18px; align-items: flex-start; }
 }
-@media (prefers-reduced-motion: reduce) { .fog i, .orb3, .rib { animation: none; } .tick-text { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tick-text { transition: none; } }
 /* ---- first visit: "Hello", "I'm Del", then the page rises in (introOnce in app.js) ---- */
 .home > .intro {
   position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; cursor: pointer;

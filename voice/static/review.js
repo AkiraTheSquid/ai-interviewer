@@ -388,15 +388,18 @@
   async function signIn() {
     whoBar.replaceChildren();
     const btn = h("div.g-btn"), err = h("p.err", { role: "alert" });
-    page.replaceChildren(h("section.hero",
-      h("span.hero-orb", { "aria-hidden": "true" }),
-      h("h1", "Del ", h("span", "for reviewers")),
+    document.body.classList.add("is-out");   // the sky fills the page; reload on sign-in clears it
+    page.replaceChildren(h("section.hero.sky",
+      h("div.fog", { "aria-hidden": "true" }, h("i"), h("i"), h("i")),
+      h("div.orb3.hero-orb", { "aria-hidden": "true" },
+        h("div.ribs", h("i.rib"), h("i.rib"), h("i.rib"), h("i.rib")), h("span.orb3-rim")),
+      h("h1", "Del for reviewers"),
       h("p.hero-line", "Hear each applicant in their own words. Judge first, then see Del's read."),
       h("ol.steps",
         h("li", h("b", "Listen"), h("span", "Their answers, in their voice")),
         h("li", h("b", "Judge"), h("span", "Your call, before any AI")),
         h("li", h("b", "Compare"), h("span", "Del's memo, and where you differ"))),
-      btn, err,
+      h("div.sign-card", btn, err),
       h("p.hero-foot", "Applying for a grant? ", h("a", { href: "/" }, "Start your interview"))));
     let busy = false;
     const signedIn = async (answer) => {

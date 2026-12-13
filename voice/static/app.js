@@ -77,7 +77,7 @@
     };
     showFact(0);
     const tick = el("p", "tick", el("span", "tick-tag", "Research"), factText);
-    document.body.append(el("main", "home",
+    document.body.append(el("main", "home sky",
       deco(el("div", "fog", el("i", ""), el("i", ""), el("i", ""))),
       deco(el("div", "orb3", el("div", "ribs", el("i", "rib"), el("i", "rib"), el("i", "rib"), el("i", "rib")), el("span", "orb3-rim"))),
       el("p", "home-hello", "Hi, I\u2019m Del"),

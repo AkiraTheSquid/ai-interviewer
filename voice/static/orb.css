@@ -1,0 +1,58 @@
+/* Del's look, shared by every page that shows Del: the front page (app.js), the reviewer
+   sign-in page (review.js) and the interview orb (voice.js).
+   .sky   a night sky (a pale one in light mode) with its colours as variables
+   .fog   three soft blobs of light drifting along the bottom of a .sky
+   .orb3  a dark glass sphere; put .ribs (rings of light orbiting) and .orb3-rim inside it */
+:root { --glow: 92 124 255; }
+.sky {
+  --sky: #03040b; --ink: #eef0ff; --soft: #9aa2c8; --glass: rgb(255 255 255 / 0.05); --edge: rgb(150 170 255 / 0.22);
+  --fog-a: #3346c9; --fog-b: #6a3fd0; --fog-c: #1c5fd0; --fog-o: 0.55;
+  background: var(--sky); color: var(--ink);
+}
+:root[data-theme="light"] .sky {
+  --sky: #eef0f8; --ink: #141833; --soft: #586084; --glass: rgb(255 255 255 / 0.62); --edge: rgb(60 80 200 / 0.18);
+  --fog-a: #8d9cff; --fog-b: #c3a6ff; --fog-c: #8cc8ff; --fog-o: 0.45;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .sky {
+    --sky: #eef0f8; --ink: #141833; --soft: #586084; --glass: rgb(255 255 255 / 0.62); --edge: rgb(60 80 200 / 0.18);
+    --fog-a: #8d9cff; --fog-b: #c3a6ff; --fog-c: #8cc8ff; --fog-o: 0.45;
+  }
+}
+.sky > * { position: relative; z-index: 1; }
+
+.sky > .fog { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.fog i { position: absolute; bottom: -22vh; width: 70vw; height: 48vh; border-radius: 50%; filter: blur(70px); opacity: var(--fog-o); }
+.fog i:nth-child(1) { left: -18vw; background: var(--fog-a); animation: fog-drift 16s ease-in-out infinite alternate; }
+.fog i:nth-child(2) { left: 22vw; bottom: -28vh; background: var(--fog-b); animation: fog-drift 21s ease-in-out -6s infinite alternate-reverse; }
+.fog i:nth-child(3) { right: -20vw; background: var(--fog-c); animation: fog-drift 18s ease-in-out -3s infinite alternate; }
+@keyframes fog-drift { from { transform: translate(-6vw, 2vh) scale(1); } to { transform: translate(8vw, -4vh) scale(1.15); } }
+
+.orb3 {
+  aspect-ratio: 1; border-radius: 50%; overflow: hidden;
+  background: radial-gradient(circle at 50% 62%, #0d1336 0%, #060818 62%, #020309 100%);
+  box-shadow: 0 0 80px rgb(var(--glow) / 0.28), 0 0 0 1px rgb(var(--glow) / 0.18);
+}
+@keyframes orb-float { 50% { transform: translateY(-6px); } }
+.orb3-rim {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle at 72% 22%, rgb(170 195 255 / 0.4), transparent 38%);
+  box-shadow: inset 5px -6px 18px rgb(150 180 255 / 0.45), inset -10px 14px 40px rgb(0 0 0 / 0.6);
+}
+.ribs { position: absolute; inset: 0; filter: drop-shadow(0 0 3px rgb(var(--glow))) drop-shadow(0 0 10px rgb(var(--glow) / 0.8)); }
+.rib {   /* a ring with a comet of light running round it; squashed and tilted it reads as an orbit */
+  --tilt: 0deg; --s: 0.5; --t: 9s; --w: 2.5px;
+  position: absolute; inset: 7%; border-radius: 50%;
+  background: conic-gradient(rgb(120 150 255 / 0.14) 0 52%, rgb(120 150 255 / 0.35) 72%, rgb(215 225 255) 97%, rgb(120 150 255 / 0.14) 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--w)), #000 calc(100% - var(--w) + 0.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - var(--w)), #000 calc(100% - var(--w) + 0.5px));
+  animation: rib-orbit var(--t) linear infinite;
+}
+.rib:nth-child(2) { --tilt: 64deg; --s: 0.3; --t: 11s; inset: -6% 6%; animation-direction: reverse; }
+.rib:nth-child(3) { --tilt: -36deg; --s: 0.72; --t: 14s; inset: 15%; --w: 2px; }
+.rib:nth-child(4) { --tilt: 20deg; --s: 0.18; --t: 7s; inset: 2% -10%; --w: 3px; animation-direction: reverse; }
+@keyframes rib-orbit {
+  from { transform: rotate(var(--tilt)) scaleY(var(--s)) rotate(0deg); }
+  to { transform: rotate(var(--tilt)) scaleY(var(--s)) rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) { .fog i, .orb3, .rib { animation: none !important; } }
