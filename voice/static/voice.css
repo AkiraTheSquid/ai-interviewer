@@ -26,8 +26,16 @@
   --ui-font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: light;
 }
+:root[data-theme="dark"] {   /* picked with the light/dark button (theme.js) */
+  --bg: #1a1a2e; --surface: #16213e; --border-strong: #3a3a63;
+  --text: #e0e0e0; --muted: #9a9aab; --on-orb: #ffffff;
+  --danger-rgb: 248 113 113;
+  --xp-from: #6366f1; --xp-to: #22d3ee; --xp-glow-rgb: 34 211 238;
+  --tint-rgb: 255 255 255;
+  color-scheme: dark;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #1a1a2e; --surface: #16213e; --border-strong: #3a3a63;
     --text: #e0e0e0; --muted: #9a9aab; --on-orb: #ffffff;
     --danger-rgb: 248 113 113;

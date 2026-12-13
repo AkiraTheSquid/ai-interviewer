@@ -384,9 +384,50 @@
     blank("Something went wrong", e.message || "The page could not load.", h("button.pill-btn", { type: "button", onclick: route }, "Try again"));
   }
 
-  function signIn() {
+  /* Signed out: what the page is for, and Google's button right here (back in on this page). */
+  async function signIn() {
     whoBar.replaceChildren();
-    blank("Sign in first", "Sign in with Google on the interview page, then come back to this address.", h("a.pill-btn.go", { href: "/" }, "Sign in"));
+    const btn = h("div.g-btn"), err = h("p.err", { role: "alert" });
+    page.replaceChildren(h("section.hero",
+      h("span.hero-orb", { "aria-hidden": "true" }),
+      h("h1", "Del ", h("span", "for reviewers")),
+      h("p.hero-line", "Hear each applicant in their own words. Judge first, then see Del's read."),
+      h("ol.steps",
+        h("li", h("b", "Listen"), h("span", "Their answers, in their voice")),
+        h("li", h("b", "Judge"), h("span", "Your call, before any AI")),
+        h("li", h("b", "Compare"), h("span", "Del's memo, and where you differ"))),
+      btn, err,
+      h("p.hero-foot", "Applying for a grant? ", h("a", { href: "/" }, "Start your interview"))));
+    let busy = false;
+    const signedIn = async (answer) => {
+      if (busy) return;
+      busy = true;
+      err.textContent = "";
+      try {
+        await api("/api/auth/google", { method: "POST", headers: { ...WRITE, "Content-Type": "application/json" },
+          body: JSON.stringify({ credential: answer.credential }) });
+        location.reload();
+      } catch (x) {
+        err.textContent = x.message || "Sign-in did not go through. Try again.";
+        busy = false;
+      }
+    };
+    try {
+      const cfg = await api("/api/config");
+      if (!cfg.google_client_id) throw new Error("no client id");
+      await new Promise((ok, no) => {
+        const tag = document.createElement("script");
+        tag.src = "https://accounts.google.com/gsi/client";
+        tag.async = true;
+        tag.onload = ok;
+        tag.onerror = no;
+        document.head.append(tag);
+      });
+      window.google.accounts.id.initialize({ client_id: cfg.google_client_id, callback: signedIn, auto_select: false });
+      window.google.accounts.id.renderButton(btn, { theme: "outline", size: "large", shape: "pill", text: "signin_with", width: 260 });
+    } catch (_) {
+      err.textContent = "Google's sign-in button did not load. Check your connection or blocker, then reload.";
+    }
   }
 
   function go(sid) {

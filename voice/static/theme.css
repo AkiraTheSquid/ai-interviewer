@@ -1,0 +1,9 @@
+/* The light/dark button (theme.js), the same on both pages. Colours come from currentColor. */
+.theme-btn {
+  display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; flex: none; cursor: pointer;
+  border-radius: 50%; border: 1px solid color-mix(in srgb, currentColor 28%, transparent); background: transparent; color: inherit;
+}
+.theme-btn:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.theme-btn:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.theme-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.theme-btn.is-corner { position: fixed; z-index: 3; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); }
