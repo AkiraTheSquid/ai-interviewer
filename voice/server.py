@@ -748,12 +748,14 @@ def _put(f: Path, data: dict) -> None:
     tmp.replace(f)
 
 
-def _sitting(sid: str) -> dict:
+def _sitting(sid: str, recs: Optional[list[dict]] = None) -> dict:
     """What the memo is written from: the description, the questions in order, the answers."""
     start = _start(sid)
     order, _, _ = _place(sid)
     by_id = {q["id"]: q for q in (start.get("script") or QUESTIONS)}
-    answers = {r["q"]: r["text"] for r in _records(sid) if r.get("k") == "answer"}
+    # Interviews from before the repeat fix recorded "can you repeat that?" as the answer: not one.
+    answers = {r["q"]: r["text"] for r in (_records(sid) if recs is None else recs)
+               if r.get("k") == "answer" and not asks_again(r["text"])}
     project = DATA / "sessions" / sid / "project.txt"
     return {"project": project.read_text(encoding="utf-8") if start.get("project") and project.is_file() else None,
             "questions": [by_id[q] for q in order], "answers": answers}
@@ -799,9 +801,11 @@ def start_memo(sid: str) -> bool:
 def _write_memo(sid: str) -> None:
     with _memo_slots:
         while True:
+            recs = _records(sid)   # one read: the memo's answers and the count it is compared by
+            recorded = _answer_count(recs)
             try:
-                sitting = _sitting(sid)
-                kept = memo.write(FUNDER[0], memo_ask(sitting), sitting)
+                sitting = _sitting(sid, recs)
+                kept = memo.write(FUNDER[0], memo_ask(sitting), sitting, not_an_answer=asks_again)
             except Exception as err:
                 logger.exception("memo: could not be written for %s", sid)
                 _put(_memo_file(sid, failed=True), {"why": str(err)[:300] or type(err).__name__, "t": round(time.time(), 3)})
@@ -811,8 +815,15 @@ def _write_memo(sid: str) -> None:
             _memo_file(sid, failed=True).unlink(missing_ok=True)
             # Begun mid-interview (a reviewer asked) and the interview ended meanwhile: the
             # finished one's memo is the one that counts, so write it again from every answer.
-            if not (_place(sid)[1] >= len(_place(sid)[0]) > len(sitting["answers"])):
+            # Counted in answer records, not in the answers the memo used: those leave out
+            # "can you repeat that?", and counting them would write the memo again forever.
+            order, at, _ = _place(sid)
+            if not (at >= len(order) and _answer_count(_records(sid)) > recorded):
                 return
+
+
+def _answer_count(recs: list[dict]) -> int:
+    return sum(1 for r in recs if r.get("k") == "answer")
 
 
 def _read(f: Path) -> Optional[dict]:

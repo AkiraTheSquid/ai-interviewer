@@ -283,9 +283,9 @@ def test_the_memo_is_written_when_the_interview_ends_and_reviewers_see_it():
     real = server.memo.write
     gate = threading.Event()
 
-    def slow(*a):
+    def slow(*a, **kw):
         gate.wait(5)
-        return real(*a)
+        return real(*a, **kw)
 
     server.memo.write = slow
     try:
@@ -303,7 +303,7 @@ def test_a_memo_that_fails_says_so_and_keeps_the_earlier_one():
     sid = c.post("/api/voice/session").json()["sid"]
     real = server.memo.write
 
-    def broken(*a):
+    def broken(*a, **kw):
         raise server.question_writer.Unusable("the memo failed the checks twice")
 
     server.memo.write = broken
@@ -334,11 +334,11 @@ def test_a_memo_begun_mid_interview_is_written_again_once_it_ends():
     real = server.memo.write
     gate, sizes = threading.Event(), []
 
-    def slow(ev, ask, sitting):
+    def slow(ev, ask, sitting, **kw):
         sizes.append(len(sitting["answers"]))
         if len(sizes) == 1:
             gate.wait(5)
-        return real(ev, ask, sitting)
+        return real(ev, ask, sitting, **kw)
 
     server.memo.write = slow
     try:
@@ -353,12 +353,36 @@ def test_a_memo_begun_mid_interview_is_written_again_once_it_ends():
     assert c.get(f"/api/review/interview?sid={sid}").json()["memo"]["answers"] == len(IDS)
 
 
+def test_an_old_repeat_request_recorded_as_an_answer_is_left_out_and_written_once():
+    """Interviews from before the repeat fix logged "can you repeat that?" as an answer."""
+    fresh_limits()
+    sid = c.post("/api/voice/session").json()["sid"]
+    for q in IDS[:-1]:
+        answer(sid, q)
+    server._append(sid, {"k": "answer", "q": IDS[-1], "text": "Sorry, can you repeat the question?", "t": time.time()})
+    real, calls = server.memo.write, []
+
+    def counted(ev, ask, sitting, **kw):
+        calls.append(sorted(sitting["answers"]))
+        assert kw["not_an_answer"] is server.asks_again
+        return real(ev, ask, sitting, **kw)
+
+    server.memo.write = counted
+    try:
+        assert c.post(f"/api/review/memo?sid={sid}").json()["state"] == "writing"
+        assert wait_for(lambda: not server._is_writing(sid))
+        time.sleep(0.3)   # a second write would have begun by now
+    finally:
+        server.memo.write = real
+    assert calls == [sorted(IDS[:-1])], calls   # once, and without the request
+
+
 def test_memos_are_limited_per_hour():
     fresh_limits()
     sid = c.post("/api/voice/session").json()["sid"]
     answer(sid, IDS[0])
     real = server.memo.write
-    server.memo.write = lambda *a: real(*a)
+    server.memo.write = lambda *a, **kw: real(*a, **kw)
     try:
         for _ in range(server.PER_HOUR_REVIEWER["memo"]):
             assert c.post(f"/api/review/memo?sid={sid}").status_code == 200

@@ -63,6 +63,11 @@ put links inside other fields. If the search finds nothing useful, leave `resear
 `closest_case`: the number of the published borderline application (listed below) this one
 is most like, what is alike and what is not. These cases are the funder's own; use them to
 place the application, never to invent a score. Give no score and no funding recommendation.
+The numbers are only for the `case` field: the reviewer never sees them, so in every text
+field name a case by what it was ("the benchmark project"), never as "case 6".
+
+When the applicant asks to hear a question again ("can you repeat that?", "what was the
+question?"), that is not an answer: never quote it and never rate anything on it.
 
 `headline`: at most two sentences: what they propose and where the evidence is strongest
 and weakest. `ask_next`: the {max_ask} questions that matter most, across all criteria.
@@ -138,13 +143,36 @@ def _link(url: str) -> str:
 CITATION = re.compile(r"\s*\(\[[^\]]*\]\([^)]*\)\)|\s*\[[^\]]*\]\(https?://[^)]*\)")   # "([site](url))" left in text
 
 
-def _clean(text: str) -> str:
-    return CITATION.sub("", text).strip()
+# "Case 6", "case #6", "CASE number 6". Only numbers of real cases are replaced, so "in this
+# case 12 months" stays as written; "in this case 2 people" would not, a rare price for never
+# showing the reviewer a number they cannot look up.
+CASE_NO = re.compile(r"\bcases?\s*(?:#|no\.?\s*|number\s+)?(\d+)\b", re.I)
 
 
-def check(memo: object, evaluator: dict, sitting: dict, found: set[str]) -> tuple[list[str], dict]:
+def _case_name(case: dict) -> str:
+    words = case["what"].split()
+    return "the “" + " ".join(words[:6]) + ("…" if len(words) > 6 else "") + "” case"
+
+
+def _clean(text: str, cases: list[dict] = ()) -> str:
+    """Text as the reviewer reads it: no inline citations, and no case numbers (the reviewer
+    never sees the numbering), each replaced by the first words of what that case was."""
+    def name(m: re.Match) -> str:
+        i = int(m.group(1))
+        return _case_name(cases[i]) if i < len(cases) else m.group(0)
+    return CASE_NO.sub(name, CITATION.sub("", text)).strip()
+
+
+def _never_evidence(text: str) -> bool:
+    return False
+
+
+def check(memo: object, evaluator: dict, sitting: dict, found: set[str],
+          not_an_answer: Callable[[str], bool] = _never_evidence) -> tuple[list[str], dict]:
     """(every reason this memo cannot be used, the memo as kept). Web findings whose link the
-    search never returned are dropped, not failed: they are listed in `dropped`."""
+    search never returned are dropped, not failed: they are listed in `dropped`.
+    `not_an_answer(quote)`: true for words that are no evidence, such as the applicant asking
+    to hear the question again (server.asks_again)."""
     if not isinstance(memo, dict):
         return ["no memo was written"], {}
     problems: list[str] = []
@@ -173,6 +201,8 @@ def check(memo: object, evaluator: dict, sitting: dict, found: set[str]) -> tupl
                 problems.append(f"{cid}: the quote {e.get('quote')!r} is under {MIN_QUOTE_WORDS} words")
             elif f" {quote} " not in f" {answers[q]} ":
                 problems.append(f"{cid}: {e.get('quote')!r} is not in the answer to {q} word for word")
+            elif not_an_answer(e.get("quote") or ""):
+                problems.append(f"{cid}: {e.get('quote')!r} is the applicant asking to hear the question again, not evidence")
         for key in ("finding", "rival", "ask_next"):
             if not str(c.get(key) or "").strip():
                 problems.append(f"{cid}: {key} is empty")
@@ -194,13 +224,15 @@ def check(memo: object, evaluator: dict, sitting: dict, found: set[str]) -> tupl
     for r in memo.get("research") or []:
         url = str(r.get("url") or "")
         ok = url.startswith(("https://", "http://")) and _link(url) in known and r.get("criterion") in ids
-        (research if ok else dropped).append({**r, "finding": _clean(str(r.get("finding") or ""))})
+        (research if ok else dropped).append({**r, "finding": _clean(str(r.get("finding") or ""), cases)})
     kept = {
-        "headline": _clean(str(memo.get("headline") or "")), "proposal": _clean(str(memo.get("proposal") or "")),
-        "criteria": sorted(({**c, "finding": _clean(c["finding"]), "rival": _clean(c["rival"]), "ask_next": _clean(c["ask_next"])}
+        "headline": _clean(str(memo.get("headline") or ""), cases), "proposal": _clean(str(memo.get("proposal") or ""), cases),
+        "criteria": sorted(({**c, **{k: _clean(c[k], cases) for k in ("finding", "rival", "ask_next")}}
                             for c in criteria if c.get("criterion") in ids),
                            key=lambda c: [x["id"] for x in evaluator["criteria"]].index(c["criterion"])),
-        "closest_case": case if cases else None, "research": research, "ask_next": ask[:MAX_ASK_NEXT],
+        "closest_case": ({**case, "alike": _clean(str(case.get("alike") or ""), cases),
+                          "unlike": _clean(str(case.get("unlike") or ""), cases)} if cases else None),
+        "research": research, "ask_next": [_clean(a, cases) for a in ask[:MAX_ASK_NEXT]],
         "dropped": [{"url": d.get("url"), "title": d.get("title")} for d in dropped],
     }
     return problems, kept
@@ -233,7 +265,8 @@ def openai_ask(model: str = MODEL, timeout: float = 300.0, search: bool = True) 
     return ask
 
 
-def write(evaluator: dict, ask: Ask, sitting: dict) -> dict:
+def write(evaluator: dict, ask: Ask, sitting: dict,
+          not_an_answer: Callable[[str], bool] = _never_evidence) -> dict:
     """The memo for this sitting, checked. Raises Unusable if two drafts both fail."""
     if not sitting["answers"]:
         raise Unusable("there are no answers to write a memo from")
@@ -246,7 +279,7 @@ def write(evaluator: dict, ask: Ask, sitting: dict) -> dict:
             extra = ("\n\nYOUR LAST MEMO COULD NOT BE USED. Write it all again, fixing:\n"
                      + "\n".join(f"- {p}" for p in problems))
         out, found = ask(instructions, text + extra, SCHEMA)
-        problems, kept = check(out, evaluator, sitting, found)
+        problems, kept = check(out, evaluator, sitting, found, not_an_answer)
         if not problems:
             return kept
     raise Unusable("the memo failed the checks twice: " + "; ".join(problems[:12]))

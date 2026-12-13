@@ -98,6 +98,37 @@ def test_the_closest_case_must_be_one_of_the_funders():
     assert any("closest_case" in p for p in memo.check(m, EV, SITTING, FOUND)[0])
 
 
+def test_case_numbers_never_reach_the_reviewer():
+    m = good()
+    m["closest_case"]["unlike"] = "Unlike Case 6, there is one person; closer to case #2 in cost."
+    m["headline"] = "In this case 12 months is long. Cases 99 is not a case. Like CASE 3 and case 4."
+    m["criteria"][-1]["finding"] = "Close to Case 0."
+    problems, kept = memo.check(m, EV, SITTING, FOUND)
+    assert problems == [], problems
+    six = " ".join(EV["cases"][6]["what"].split()[:6])
+    assert kept["closest_case"]["unlike"].startswith(f"Unlike the “{six}…” case, there is one person")
+    assert "case #2" not in kept["closest_case"]["unlike"] and "Case 6" not in kept["closest_case"]["unlike"]
+    # 12 and 99 are no such cases: left as written
+    assert kept["headline"].startswith("In this case 12 months is long. Cases 99 is not a case. Like the \u201c")
+    assert "CASE 3" not in kept["headline"] and "case 4" not in kept["headline"]
+    assert "Case 0" not in kept["criteria"][0]["finding"]
+    assert kept["closest_case"]["case"] == 0
+
+
+def test_asking_for_the_question_again_is_not_evidence():
+    said = "Sorry, can you repeat the question? Oh okay. " + SAID
+    sitting = {**SITTING, "answers": {"q01": said}}
+    m = good()
+    m["criteria"][-1]["evidence"] = [{"q": "q01", "quote": "can you repeat the question"}]
+
+    def asks(t):
+        return memo._plain(t) in ("can you repeat the question", "sorry can you repeat the question")
+
+    assert any("not evidence" in p for p in memo.check(m, EV, sitting, FOUND, asks)[0])
+    m["criteria"][-1]["evidence"] = [{"q": "q01", "quote": "password-locked models as ground truth"}]
+    assert memo.check(m, EV, sitting, FOUND, asks)[0] == []
+
+
 def test_material_puts_the_applicant_between_markers_and_skips_unanswered():
     text = memo.material(EV, SITTING)
     head, rest = text.split("=== APPLICANT MATERIAL ===")
