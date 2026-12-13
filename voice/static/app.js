@@ -35,16 +35,71 @@
     });
   }
 
+  /* The first visit in a tab opens on a dark screen: "Hello", then "I'm Del", then the page
+     rises in. Once per tab session; a click or key skips it; none when motion is turned down. */
+  function introOnce(home) {
+    let seen = true;
+    try { seen = sessionStorage.getItem("del-intro") === "1"; sessionStorage.setItem("del-intro", "1"); } catch (_) { seen = true; }
+    if (seen || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const intro = el("div", "intro", el("span", "intro-word", "Hello"), el("span", "intro-word", "I\u2019m Del"));
+    intro.setAttribute("aria-hidden", "true");
+    home.classList.add("has-intro");
+    home.append(intro);
+    const end = () => {
+      intro.remove();
+      removeEventListener("keydown", skip);
+    };
+    const skip = () => { home.classList.remove("has-intro"); end(); };
+    intro.addEventListener("click", skip);
+    addEventListener("keydown", skip, { once: true });
+    intro.addEventListener("animationend", (e) => { if (e.target === intro) end(); });
+  }
+
   async function signInScreen(clientId) {
     const btn = el("div", "si-btn");
     btn.id = "g-btn";
     const err = el("p", "si-err");
     err.setAttribute("role", "alert");
-    document.body.append(el("main", "si",
-      el("div", "si-dot"),
-      el("h1", "si-title", "Del"),
-      el("p", "si-note", "A short spoken interview about your project. Sign in to begin."),
-      btn, err));
+    /* The front page, on one screen: Del's orb, what Del is, a door for each kind of visitor
+       (the applicant signs in here; reviewers have their own page and sign-in), and a pill
+       that cycles the three findings the reviewer side is built on. */
+    const link = (href, text, cls) => { const a = el("a", cls, text); a.href = href; return a; };
+    const deco = (node) => { node.setAttribute("aria-hidden", "true"); return node; };
+    const FACTS = [
+      ["47%", "of reviews moved after seeing others\u2019 scores, so you judge first", "Teplitskiy et al."],
+      ["AI second", "seeing the AI after your own call cuts over-reliance", "Bu\u00e7inca et al., 2021"],
+      ["No score", "Del finds evidence per criterion; people make the call", "as LTFF reviews"],
+    ];
+    const factText = el("span", "tick-text");
+    const showFact = (k) => {
+      const [big, text, source] = FACTS[k];
+      factText.replaceChildren(el("b", "", big), " " + text + " ", el("small", "", "\u00b7 " + source));
+    };
+    showFact(0);
+    const tick = el("p", "tick", el("span", "tick-tag", "Research"), factText);
+    document.body.append(el("main", "home",
+      deco(el("div", "fog", el("i", ""), el("i", ""), el("i", ""))),
+      deco(el("div", "orb3", el("div", "ribs", el("i", "rib"), el("i", "rib"), el("i", "rib"), el("i", "rib")), el("span", "orb3-rim"))),
+      el("p", "home-hello", "Hi, I\u2019m Del"),
+      el("h1", "home-title", "Hear every applicant.", el("br"), "Judge before the AI does."),
+      el("div", "doors",
+        el("section", "door", el("h2", "", "Applying for a grant"), btn, err),
+        el("section", "door", el("h2", "", "Reviewing for a funder"), link("/review", "Open reviewer page \u2192", "door-go"))),
+      deco(tick),
+      el("ul", "sr-only", ...FACTS.map(([big, text, source]) => el("li", "", `${big}: ${text} (${source})`)))));
+    introOnce(document.querySelector(".home"));
+    // Screen readers get the list above; the pill turns over every 5 s, holds while the
+    // pointer is on it, and stays on the first finding when motion is turned down.
+    let k = 0, held = false;
+    tick.addEventListener("mouseenter", () => { held = true; });
+    tick.addEventListener("mouseleave", () => { held = false; });
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setInterval(() => {
+        if (held) return;
+        factText.classList.add("is-out");
+        setTimeout(() => { if (!held) { k = (k + 1) % FACTS.length; showFact(k); } factText.classList.remove("is-out"); }, 350);
+      }, 5000);
+    }
     let busy = false;
     async function signedIn(answer) {
       if (busy) return;
