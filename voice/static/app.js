@@ -155,7 +155,7 @@
       box.placeholder = "What you plan to do, why it matters, what you have done so far, and what the money is for.";
       box.id = "ap-text";
       // The short answers beside the description: all optional, kept with the interview for the reviewer.
-      // Del reads the title, funding and duration with the description; the links are the reviewer's only.
+      // Del reads the title, funding and duration with the description; the name and links are the reviewer's only.
       const field = (id, label, node, hint) => {
         node.id = id;
         const l = el("label", "ap-f", el("span", "ap-l", label, ...(hint ? [el("small", "", hint)] : [])), node);
@@ -167,6 +167,8 @@
         i.type = "text"; i.maxLength = max; i.placeholder = placeholder; i.autocomplete = "off";
         return i;
       };
+      const name = input(80, "First and last name");
+      name.autocomplete = "name";
       const title = input(140, "A few words"), funding = input(60, "$30,000"), duration = input(60, "4 months");
       const links = el("textarea", "ap-in");
       links.rows = 2; links.maxLength = 1000; links.placeholder = "https://\u2026";
@@ -183,7 +185,7 @@
           ...(limits.funder ? [el("p", "ap-fund", el("span", "", "Criteria"), el("b", "", limits.funder),
             el("small", "", "A prototype: not run by the fund, and not an application to it."))] : []),
           el("p", "pg-note", "Del reads this and asks about it, aloud. The reviewer sees it too."),
-          field("ap-title", "Project title", title),
+          el("div", "ap-row", field("ap-name", "Your name", name), field("ap-title", "Project title", title)),
           field("ap-text", "Short description", box),
           el("div", "ap-row", field("ap-funding", "Funding requested", funding), field("ap-duration", "Duration", duration)),
           field("ap-links", "Links", links, "Optional, one per line. For the reviewer: Del does not open them."),
@@ -192,7 +194,7 @@
       const done = (sid) => { screen.remove(); resolve(sid || null); };
       const busy = (on) => {
         go.disabled = skip.disabled = on;
-        for (const f of [box, title, funding, duration, links]) f.readOnly = on;
+        for (const f of [box, name, title, funding, duration, links]) f.readOnly = on;
         go.textContent = on ? "Del is reading your project…" : "Prepare my interview";
         screen.dataset.busy = on ? "1" : "0";
       };
@@ -207,7 +209,7 @@
         }
         busy(true);
         try {
-          const r = await fetch("/api/voice/project", { method: "POST", headers: WRITE, body: JSON.stringify({ text, title: title.value, funding: funding.value, duration: duration.value, links: links.value }) });
+          const r = await fetch("/api/voice/project", { method: "POST", headers: WRITE, body: JSON.stringify({ text, name: name.value, title: title.value, funding: funding.value, duration: duration.value, links: links.value }) });
           if (r.ok) {
             const s = await r.json();
             // The orb goes on from this sitting; "?new=1" would make it start another.
@@ -228,7 +230,7 @@
       });
       step("project");
       stage.append(screen);
-      title.focus();
+      name.focus();
     });
   }
 

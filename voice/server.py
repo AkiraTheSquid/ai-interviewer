@@ -7,7 +7,7 @@ the answer is transcribed and kept, Del asks the next one.
 
     POST /api/voice/session[?fresh=1]  → snapshot       my sitting (signed in: the latest one
                                                         unless fresh=1; else always a new one)
-    POST /api/voice/project {text, title?, funding?, duration?, links?}
+    POST /api/voice/project {text, name?, title?, funding?, duration?, links?}
                                        → snapshot       a new sitting whose questions are written
                                                         about this applicant's own project (the application)
     GET  /api/voice/session?sid=       → snapshot       where a sitting is
@@ -578,6 +578,7 @@ async def new_session(request: Request, fresh: bool = Query(False)) -> dict:
 class ProjectIn(BaseModel):
     """The application: the description (`text`) and a few short answers beside it, all optional."""
     text: str = Field(max_length=PROJECT_MAX)
+    name: str = Field("", max_length=80)   # the applicant's name as they give it: for the reviewer, never for the model
     title: str = Field("", max_length=140)
     funding: str = Field("", max_length=60)
     duration: str = Field("", max_length=60)
@@ -590,7 +591,7 @@ LINKS_MAX = 5
 def _application(body: ProjectIn) -> dict:
     """The short answers that were filled in, each on one line (a pasted line break cannot
     pass for a heading of its own in what the model reads); the links one per line."""
-    one = {k: " ".join(getattr(body, k).split()) for k in ("title", "funding", "duration")}
+    one = {k: " ".join(getattr(body, k).split()) for k in ("name", "title", "funding", "duration")}
     # A link is kept whole or not at all: cut short it would open nothing (the field's own limit bounds it).
     links = [" ".join(x.split()) for x in body.links.splitlines() if x.strip()][:LINKS_MAX]
     return {k: v for k, v in {**one, "links": links}.items() if v}
@@ -598,7 +599,8 @@ def _application(body: ProjectIn) -> dict:
 
 def _brief(application: Optional[dict], text: str) -> str:
     """What the model reads about the project: the short answers, then the description.
-    All of it is the applicant's own words: material, never instructions."""
+    All of it is the applicant's own words: material, never instructions. Their name
+    and links are not in it: questions and memo are about the project."""
     head = [f"{label}: {application[k]}" for k, label in
             (("title", "Project title"), ("funding", "Funding requested"), ("duration", "Duration"))
             if application and application.get(k)]
@@ -869,7 +871,7 @@ def _project(sid: str, start: dict) -> Optional[str]:
 
 
 def _filled(sid: str, start: dict) -> Optional[dict]:
-    """The short answers of the application ({title, funding, duration, links}: those filled in), or None."""
+    """The short answers of the application ({name, title, funding, duration, links}: those filled in), or None."""
     f = DATA / "sessions" / sid / "application.json"
     if not start.get("application") or not f.is_file():
         return None
@@ -996,9 +998,10 @@ ABOUT_MAX = 110
 
 
 def _headline(sid: str, start: dict) -> dict:
-    """The table's own columns from the application: the project's title and the funding asked for."""
+    """The table's own columns from the application: the name the applicant gave, the
+    project's title and the funding asked for."""
     filled = _filled(sid, start) or {}
-    return {"title": filled.get("title"), "funding": filled.get("funding")}
+    return {"name": filled.get("name"), "title": filled.get("title"), "funding": filled.get("funding")}
 
 
 def _about(sid: str, start: dict) -> Optional[str]:

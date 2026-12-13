@@ -172,8 +172,9 @@ def test_an_application_keeps_its_short_answers_and_the_model_reads_them():
     long = "https://example.org/paper?sig=" + "x" * 300   # a long address is kept whole: cut short it opens nothing
     links = long + "\n\n  not a link \n" + "\n".join(f"https://example.org/{i}" for i in range(9))
     with stand_in(model):
-        sid = c.post("/api/voice/project", json={"text": PROJECT, "title": "  Telling sandbagging\n apart ", "funding": "$48,000",
-                                                 "duration": "6 months", "links": links}).json()["sid"]
+        form = {"text": PROJECT, "name": " Ada  Lovelace ", "title": "  Telling sandbagging\n apart ", "funding": "$48,000",
+                "duration": "6 months", "links": links}
+        sid = c.post("/api/voice/project", json=form).json()["sid"]
         bare = c.post("/api/voice/project", json={"text": PROJECT}).json()["sid"]
         # an answer that is too long starts nothing, and the model is not asked
         assert c.post("/api/voice/project", json={"text": PROJECT, "title": "x" * 141}).status_code == 422
@@ -181,11 +182,13 @@ def test_an_application_keeps_its_short_answers_and_the_model_reads_them():
     brief = "Project title: Telling sandbagging apart\nFunding requested: $48,000\nDuration: 6 months\n\n" + PROJECT
     assert read == [brief, PROJECT]
     row = {x["sid"]: x for x in c.get("/api/review/interviews").json()["interviews"]}
-    assert (row[sid]["title"], row[sid]["funding"]) == ("Telling sandbagging apart", "$48,000")
-    assert (row[bare]["title"], row[bare]["funding"]) == (None, None)
+    assert (row[sid]["name"], row[sid]["title"], row[sid]["funding"]) == ("Ada Lovelace", "Telling sandbagging apart", "$48,000")
+    assert (row[bare]["name"], row[bare]["title"], row[bare]["funding"]) == (None, None, None)
     one = c.get(f"/api/review/interview?sid={sid}").json()
     assert one["project"] == PROJECT   # the description as they wrote it; the short answers are beside it
-    assert one["application"] == {"title": "Telling sandbagging apart", "funding": "$48,000", "duration": "6 months",
+    assert "Ada" not in read[0]   # their name is the reviewer's to see, not the model's to weigh
+    assert one["application"] == {"name": "Ada Lovelace", "title": "Telling sandbagging apart", "funding": "$48,000",
+                                  "duration": "6 months",
                                   "links": [long, "not a link", "https://example.org/0",
                                             "https://example.org/1", "https://example.org/2"]}
     assert len(one["application"]["links"]) == server.LINKS_MAX

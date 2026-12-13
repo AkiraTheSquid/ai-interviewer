@@ -50,6 +50,9 @@
   }
   /* The name shown for an applicant: Google gives one nearly always; the email stands in when it does not. */
   const whoName = (who) => (who ? who.name || who.email || "Unnamed" : "Not signed in");
+  // The applicant as the reviewer is shown them: under the name they gave on the application, when
+  // they gave one (the account's address stays beside it), else under the account's name.
+  const person = (who, given) => (given ? { name: given, email: who ? who.email : "" } : who);
   const initials = (who) => (who ? (who.name || who.email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") : "?");
   const bars = (n, total) => h("span.bars", { "aria-hidden": "true" }, Array.from({ length: total }, (_, i) => h(i < n ? "i.on" : "i")));
   const RATING = { clear: "Clear", thin: "Thin", missing: "Missing", contradicted: "Contradicted" };
@@ -99,7 +102,7 @@
   const passes = { any: () => true, ready: (it) => it.memo === "ready", writing: (it) => it.memo === "writing",
     nomemo: (it) => !["ready", "writing"].includes(it.memo) };
   const SORTS = [["new", "Newest first"], ["old", "Oldest first"], ["name", "Name A\u2013Z"], ["most", "Most answered"]];
-  const name = (it) => (it.who ? whoName(it.who) : "");
+  const name = (it) => (it.who || it.name ? whoName(person(it.who, it.name)) : "");
   const sorts = {
     new: (a, b) => (b.started || 0) - (a.started || 0),
     old: (a, b) => (a.started || 0) - (b.started || 0),
@@ -137,7 +140,7 @@
     drawRows = () => {
       const q = ui.q.trim().toLowerCase();
       const shown = rows.filter(inTab[ui.tab]).filter(passes[ui.filter])
-        .filter((it) => !q || [name(it), it.who && it.who.email, it.title, it.about].some((x) => x && x.toLowerCase().includes(q)))
+        .filter((it) => !q || [name(it), it.who && it.who.name, it.who && it.who.email, it.title, it.about].some((x) => x && x.toLowerCase().includes(q)))
         .sort(sorts[ui.sort]);
       if (!shown.length) {
         body.replaceChildren(h("p.none", q || ui.filter !== "any" ? "Nothing matches. Clear the search or the filter." : "Nothing here yet."));
@@ -148,8 +151,10 @@
           // The name is a real link (keyboard, new tab, copy address); a plain click anywhere on the row opens it too.
           const open = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); go(it.sid); };
           return h("tr", { onclick: open },
-            h("td", h("div.who-text", h("a.who-name", { href: `/review?sid=${encodeURIComponent(it.sid)}` }, whoName(it.who)),
-              it.title || it.about ? h("div.who-about", { title: it.title || it.about }, it.title || it.about) : it.who ? h("div.who-mail", it.who.email) : null)),
+            h("td", h("div.who-text", h("a.who-name", { href: `/review?sid=${encodeURIComponent(it.sid)}` }, whoName(person(it.who, it.name))),
+              it.title || it.about ? h("div.who-about", { title: it.title || it.about }, it.title || it.about) : null,
+              // The account they signed in with: always on the row when the name above is one they typed.
+              it.who && (it.name || !(it.title || it.about)) ? h("div.who-mail", { title: "The Google account they signed in with" }, it.who.email) : null)),
             h("td", it.funding ? h("span.fund", { title: it.funding }, it.funding) : h("span.dash", { "aria-label": "Not given" }, "\u2013")),
             h("td", KIND[it.kind] || it.kind),
             h("td.num", bars(it.n, it.total), `${it.n}/${it.total}`),
@@ -254,19 +259,22 @@
     const link = (x) => (/^https?:\/\/\S+$/i.test(x) ? h("a", { href: x, target: "_blank", rel: "noopener noreferrer" }, x) : x);
     return h("section.appl", { "aria-label": "Application" },
       h("h2", "Application", h("i.self", "Self-reported")),
-      h("dl", row("Project", a.title), row("Funding requested", a.funding), row("Duration", a.duration),
+      h("dl", row("Name", a.name), row("Project", a.title), row("Funding requested", a.funding), row("Duration", a.duration),
         a.links && a.links.length ? [h("dt", "Links"), h("dd", a.links.map((x) => h("div", link(x))))] : []));
   }
 
   function draw(d) {
     const st = status({ done: d.done, memo: d.memo.state });
     const kind = d.kind === "project" ? "questions about their project" : d.kind === "general" ? "the funder's general questions" : "the standard questions";
+    const given = d.application && d.application.name, as = person(d.who, given);
+    // A name they typed is theirs to give; the account they signed in with stays in view beside it.
+    const account = d.who && (given && d.who.name && d.who.name !== given ? `${d.who.name} · ${d.who.email}` : d.who.email);
     page.replaceChildren(
       h("nav.crumb", { "aria-label": "Breadcrumb" }, h("button", { type: "button", onclick: () => go(null) }, "Applications"), h("span", { "aria-hidden": "true" }, "/"),
-        h("span", whoName(d.who))),
-      h("div.d-head", h("span.avatar", { "aria-hidden": "true" }, initials(d.who)),
-        h("div", h("h1.d-title", whoName(d.who)),
-          h("p.d-meta", d.who ? h("span", d.who.email) : null, h("span", `Started ${when(d.started)}`),
+        h("span", whoName(as))),
+      h("div.d-head", h("span.avatar", { "aria-hidden": "true" }, initials(as)),
+        h("div", h("h1.d-title", whoName(as)),
+          h("p.d-meta", account ? h("span", { title: "The Google account they signed in with" }, account) : null, h("span", `Started ${when(d.started)}`),
             h("span", `${d.n} of ${d.total} answered`), h("span", kind))),
         chip(st)),
       application(d.application),
@@ -555,7 +563,8 @@
     const nameOf = Object.fromEntries((d.criteria || []).map((c) => [c.id, c.name]));
     const qn = Object.fromEntries(d.questions.map((q) => [q.id, q.n]));
     const j = d.mine, out = [];
-    out.push(`Del's memo: ${d.who ? `${whoName(d.who)} <${d.who.email}>` : "interview"}`, M.headline, "");
+    const p = person(d.who, d.application && d.application.name);
+    out.push(`Del's memo: ${p ? whoName(p) + (p.email ? ` <${p.email}>` : "") : "interview"}`, M.headline, "");
     if (j) {
       out.push(`Your first call: ${signed(j.call)} (decided by ${j.drivers.map((id) => nameOf[id] || id).join(" and ")}). ${j.why}`);
       if (j.final) out.push(`Your final call: ${signed(j.final.call)} ${moved(j)}. ${j.final.why}`);
